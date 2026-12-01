@@ -1,4 +1,4 @@
-# Generates the chiptune sound effects and music loops as WAV files.
+# Generates the chiptune sound effects (deliveries, enemies, bell, curbs) and music loops as WAV files.
 # Run from the repo root:  python tools/generate_audio.py
 # Needs NumPy:  pip install numpy
 # AudioManager plays any file in Resources/Audio by name, e.g. AudioManager.Play("knock").
@@ -118,5 +118,29 @@ uneasy_mel = [69, None, 72, None, -76, None, 74, 72,   -72, None, 71, None, -69,
               -69, None, None, None, None, None, None, None,  None, None, None, None, None, None, None, None]
 mix, v = song(92, uneasy_chords, uneasy_mel, lead_duty=0.5, detune=0.012, vol=0.45, hats=False)
 save("music_uneasy", mix, v)
+
+# ---- enemy, bell and street sounds ----
+# (added after the music and with their own random generator, so the files above stay identical)
+rng = np.random.default_rng(11)
+
+def ring(f, sec, k=3.5):
+    """bell-like tone: a sine plus a slightly inharmonic overtone, ringing out"""
+    n = int(SR * sec); tt = t(sec)
+    return (np.sin(2 * np.pi * f * tt) + 0.5 * np.sin(2 * np.pi * f * 2.76 * tt)) * decay(n, k) * env(n, 0.002, 0.05)
+
+save("bell", ring(1320, 0.7) + ring(1760, 0.7, 4.5) * 0.5, 0.5)
+save("enemy_alert", cat(note(hz(88), 0.06, "sq", 0.25, 1), note(hz(95), 0.12, "sq", 0.25, 2)), 0.3)
+grab_n = int(SR * 0.4)
+save("grab", lowpass(noise(0.4), 0.2) * decay(grab_n, 3) + tri(110, 0.4) * decay(grab_n, 4) * 0.6, 0.5)
+save("zap_charge", square(np.linspace(300, 900, int(SR * 0.5)), 0.5, 0.15) * np.linspace(0.2, 1, int(SR * 0.5)) * env(int(SR * 0.5), 0.01, 0.03), 0.25)
+save("zap", (noise(0.18) * 0.6 + square(np.linspace(1500, 400, int(SR * 0.18)), 0.18, 0.3)) * decay(int(SR * 0.18), 4), 0.4)
+save("dissolve", cat(*[note(hz(m), 0.08, "tri", k=2) for m in (84, 79, 76, 72)], lowpass(noise(0.4), 0.3) * decay(int(SR * 0.4), 4) * 0.5), 0.45)
+save("coin", cat(note(hz(88), 0.07, "sq", 0.25, 2), note(hz(93), 0.22, "sq", 0.25, 3)), 0.35)
+save("shard", cat(*[ring(hz(m), 0.18, 4) for m in (76, 81, 88)], ring(hz(93), 0.6, 3)), 0.45)
+curb_n = int(SR * 0.12)
+save("curb", lowpass(noise(0.12), 0.25) * decay(curb_n, 6) + tri(140, 0.12) * decay(curb_n, 8), 0.5)
+save("door_blocked", cat(note(hz(50), 0.15, "sq", 0.5, 1), silence(0.04), note(hz(47), 0.25, "sq", 0.5, 1.5)), 0.35)
+save("door_open", cat(*[note(hz(m), 0.1, "tri", k=2) for m in (67, 71, 74)], note(hz(79), 0.35, "tri", k=2.5)), 0.45)
+save("charge", square(np.linspace(80, 220, int(SR * 0.7)), 0.7, 0.4) * np.linspace(0.3, 1, int(SR * 0.7)) * env(int(SR * 0.7), 0.01, 0.05), 0.35)
 
 print(sorted(os.listdir(OUT)))

@@ -21,6 +21,23 @@ public static class GameInput
         return (k != null && k.cKey.wasPressedThisFrame) || (g != null && g.buttonNorth.wasPressedThisFrame);
     }
 
+    // ring the delivery bell: Q on keyboard, X (Xbox) / Square (PlayStation) on a controller
+    public static bool BellPressed()
+    {
+        Keyboard k = Keyboard.current;
+        Gamepad g = Gamepad.current;
+        return (k != null && k.qKey.wasPressedThisFrame) || (g != null && g.buttonWest.wasPressedThisFrame);
+    }
+
+    public static string BellName => Gamepad.current != null ? "X" : "Q";
+
+    // debug: show each enemy's current state above its head
+    public static bool ToggleStateLabelsPressed()
+    {
+        Keyboard k = Keyboard.current;
+        return k != null && k.f1Key.wasPressedThisFrame;
+    }
+
     public static bool OpenSaveFolderPressed()
     {
         Keyboard k = Keyboard.current;

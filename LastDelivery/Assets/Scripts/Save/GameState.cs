@@ -118,6 +118,15 @@ public class GameState : MonoBehaviour
 
     public bool SaveToDisk() { return SaveManager.Save(data); }
 
+    // tips from somewhere other than a delivery (e.g. coins dropped by a Static Wisp)
+    public void AddTips(int amount)
+    {
+        if (amount <= 0) return;
+        data.tips += amount;
+        shiftTips += amount;
+        Changed?.Invoke();
+    }
+
     // the memory fragment earned at the end of a shift (shown on the summary screen)
     public void AddMemoryFragment(string fragment)
     {

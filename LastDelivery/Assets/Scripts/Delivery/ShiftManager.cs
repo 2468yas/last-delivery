@@ -36,9 +36,11 @@ public class ShiftManager : MonoBehaviour
     Rigidbody2D playerBody;
     Behaviour playerMovement;
     Camera cam;
+    PlayerBell bell;
 
     Canvas canvas;
     RectTransform canvasRect;
+    Text bellText;
     Text hud, orderTitle, orderClue, prompt, noteTitle, noteBody, noteHint, introBody, introHint;
     GameObject orderCard, notePanel, introPanel;
 
@@ -59,6 +61,15 @@ public class ShiftManager : MonoBehaviour
             playerBody = pm.GetComponent<Rigidbody2D>();
         }
 
+        // Shubh: the bell, curb bumps and tonight's faded memories (enemies)
+        if (player != null)
+        {
+            if (player.GetComponent<PlayerBell>() == null) bell = player.gameObject.AddComponent<PlayerBell>();
+            else bell = player.GetComponent<PlayerBell>();
+            if (player.GetComponent<CurbJolt>() == null) player.gameObject.AddComponent<CurbJolt>();
+        }
+        new GameObject("Enemies").AddComponent<EnemySpawner>();
+
         if (cam != null) cam.backgroundColor = day.grass;
         BuildUI();
         AudioManager.PlayMusic(day.music);
@@ -68,6 +79,7 @@ public class ShiftManager : MonoBehaviour
     void Update()
     {
         if (GameInput.OpenSaveFolderPressed()) SaveManager.OpenSaveFolder();
+        if (GameInput.ToggleStateLabelsPressed()) Enemy.ShowStateLabels = !Enemy.ShowStateLabels;
         if (phase != Phase.Intro) gameMinutes += Time.deltaTime / realSecondsPerGameMinute;
         if (messageTimer > 0) messageTimer -= Time.deltaTime;
 
@@ -160,6 +172,13 @@ public class ShiftManager : MonoBehaviour
         {
             AudioManager.Play("wrong");
             Flash("Hmm, this isn't it. Look for " + order.clue + ".");
+            return;
+        }
+
+        if (Doorkeeper.IsGuarding(house.houseId))
+        {
+            AudioManager.Play("door_blocked");
+            Flash("Something is guarding the door... ring your bell (" + GameInput.BellName + ")!");
             return;
         }
 
@@ -259,6 +278,11 @@ public class ShiftManager : MonoBehaviour
         int minutes = Mathf.FloorToInt(gameMinutes);
         int hour = 5 + minutes / 60;
         string clock = (hour > 12 ? hour - 12 : hour) + ":" + (minutes % 60).ToString("00") + " PM";
+        if (bellText != null && bell != null)
+        {
+            bellText.text = bell.Ready ? "BELL (" + GameInput.BellName + "): READY" : "BELL: " + bell.CooldownLeft.ToString("0.0") + "s";
+            bellText.color = bell.Ready ? new Color(1f, 0.9f, 0.5f) : new Color(1f, 1f, 1f, 0.5f);
+        }
         hud.text = day.name.ToUpper() + "   " + clock + "      TIPS $" + d.tips +
                    "      MEMORIES " + d.memoryFragments.Count + "/5      DELIVERED " + orderIndex + "/" + day.orders.Count;
     }
@@ -310,8 +334,10 @@ public class ShiftManager : MonoBehaviour
         Outline o = prompt.gameObject.AddComponent<Outline>();
         o.effectColor = new Color(0, 0, 0, 0.8f);
 
-        UIHelper.MakeText(canvas, "Move: WASD / stick     Interact: SPACE / A     (debug) C: crush pizza     O: open save folder",
+        UIHelper.MakeText(canvas, "Move: WASD / stick   Steady: SHIFT / LB   Interact: SPACE / A   Bell: Q / X   (debug) C: crush   F1: enemy states   O: save folder",
             new Vector2(0, -336), 14, new Color(1f, 1f, 1f, 0.7f));
+        bellText = UIHelper.MakeText(canvas, "", new Vector2(520, -300), 18, Color.white);
+        bellText.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.8f);
 
         notePanel = Panel(new Vector2(0, 40), new Vector2(640, 250), new Color(0.98f, 0.91f, 0.63f, 0.97f)).gameObject;
         noteTitle = Child(notePanel, UIHelper.MakeText(canvas, "", Vector2.zero, 26, new Color(0.47f, 0.24f, 0.08f)), new Vector2(0, 85));

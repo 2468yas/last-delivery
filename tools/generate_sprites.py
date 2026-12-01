@@ -1,4 +1,8 @@
-# Generates the Bellrum pixel-art sprites (houses x vivid/normal/faded, Corner Slice, player, props).
+# Generates the Bellrum pixel-art sprites:
+#   Art/Bellrum:    houses x vivid/normal/faded (front view for the north side, back view for the
+#                   south side), Corner Slice, player, mailbox and props
+#   Resources/Art:  enemies (shade, wisp, doorkeeper), pick-ups, static bolt, bell ring
+#                   (loaded at runtime by EnemyArt, so no import settings needed)
 # Run from the repo root:  python tools/generate_sprites.py
 # Needs Pillow:  pip install pillow
 # After running, re-run Tools > Last Delivery > Build Bellrum Street in Unity if you added new houses.
@@ -6,7 +10,9 @@ import colorsys, os, sys
 from PIL import Image, ImageDraw
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "LastDelivery/Assets/Art/Bellrum"
+RES_OUT = sys.argv[2] if len(sys.argv) > 2 else "LastDelivery/Assets/Resources/Art"
 os.makedirs(OUT, exist_ok=True)
+os.makedirs(RES_OUT, exist_ok=True)
 
 INK = (30, 24, 36, 255)
 CLEAR = (0, 0, 0, 0)
@@ -34,7 +40,7 @@ HOUSES = {
     "home_12_mill":    dict(wall=(190, 180, 220), roof=(80, 70, 100),  prop="cactus"),
 }
 
-def draw_house(info, state):
+def draw_house(info, state, back=False):
     img = Image.new("RGBA", (W, H), CLEAR)
     d = ImageDraw.Draw(img)
     wall, roof = info["wall"], info["roof"]
@@ -57,10 +63,20 @@ def draw_house(info, state):
         if state == "vivid":
             d.rectangle([x + 1, 22, x + 2, 30], fill=(220, 60, 90, 255))
             d.rectangle([x + 10, 22, x + 11, 30], fill=(220, 60, 90, 255))
-    # door + step
-    d.rectangle([27, 36, 37, 55], fill=rgba(door), outline=INK)
-    d.point((35, 46), fill=(240, 210, 90, 255))
-    d.rectangle([25, 54, 39, 55], fill=(160, 160, 160, 255))
+    if not back:
+        # front door + step
+        d.rectangle([27, 36, 37, 55], fill=rgba(door), outline=INK)
+        d.point((35, 46), fill=(240, 210, 90, 255))
+        d.rectangle([25, 54, 39, 55], fill=(160, 160, 160, 255))
+    else:
+        # back of the house (south side of the street): narrow back door with a window,
+        # a trash can, and a darker eave line where the roof hangs over the back wall
+        d.line([(4, 16), (59, 16)], fill=rgba(adjust(roof, 1, 0.7)))
+        d.rectangle([29, 39, 35, 55], fill=rgba(door), outline=INK)
+        d.rectangle([30, 41, 34, 45], fill=rgba(win))
+        d.rectangle([28, 54, 36, 55], fill=(150, 150, 150, 255))
+        d.rectangle([38, 48, 42, 55], fill=rgba(P((90, 110, 100))), outline=INK)
+        d.line([(38, 49), (42, 49)], fill=INK)
 
     prop = info["prop"]
     if prop == "garden":
@@ -118,6 +134,14 @@ def draw_house(info, state):
 for hid, info in HOUSES.items():
     for st in ("vivid", "normal", "faded"):
         draw_house(info, st).save(f"{OUT}/house_{hid}_{st}.png")
+        draw_house(info, st, back=True).save(f"{OUT}/house_{hid}_{st}_back.png")
+
+# ---------------- mailbox (south-side houses: deliver here) ----------------
+img = Image.new("RGBA", (12, 18), CLEAR); d = ImageDraw.Draw(img)
+d.rectangle([5, 8, 6, 17], fill=(110, 80, 50, 255))                         # post
+d.rounded_rectangle([1, 2, 10, 8], radius=2, fill=(70, 90, 160, 255), outline=INK)
+d.rectangle([9, 0, 10, 4], fill=(220, 40, 40, 255))                         # flag up
+img.save(f"{OUT}/mailbox.png")
 
 # ---------------- Corner Slice ----------------
 img = Image.new("RGBA", (80, 60), CLEAR); d = ImageDraw.Draw(img)
@@ -184,4 +208,61 @@ for x, y in ((25, 15), (60, 22), (45, 12)):
     d.ellipse([x, y, x + 6, y + 4], fill=(70, 150, 70, 255))
 img.save(f"{OUT}/pond.png")
 
-print(len(os.listdir(OUT)), "sprites")
+# ---------------- enemies and pick-ups (Resources/Art) ----------------
+# Shade: a ragged dark silhouette with pale cyan eyes (16x24)
+img = Image.new("RGBA", (16, 24), CLEAR); d = ImageDraw.Draw(img)
+body = (52, 44, 74, 230)
+d.ellipse([3, 1, 12, 10], fill=body)                                        # head
+d.polygon([(2, 22), (3, 8), (12, 8), (14, 22), (11, 19), (8, 23), (5, 19)], fill=body)   # ragged cloak
+d.polygon([(3, 10), (0, 15), (2, 16), (4, 13)], fill=body)                  # reaching arms
+d.polygon([(12, 10), (15, 15), (13, 16), (11, 13)], fill=body)
+d.point((6, 5), fill=(170, 245, 255, 255)); d.point((9, 5), fill=(170, 245, 255, 255))
+d.point((6, 6), fill=(110, 200, 230, 255)); d.point((9, 6), fill=(110, 200, 230, 255))
+img.save(f"{RES_OUT}/shade.png")
+
+# Static Wisp: a crackling cyan orb (12x12)
+img = Image.new("RGBA", (12, 12), CLEAR); d = ImageDraw.Draw(img)
+d.ellipse([1, 1, 10, 10], fill=(80, 200, 240, 140))
+d.ellipse([3, 3, 8, 8], fill=(170, 240, 255, 230))
+d.ellipse([5, 5, 6, 6], fill=(255, 255, 255, 255))
+for x, y in ((0, 5), (11, 6), (6, 0), (5, 11), (2, 2), (9, 9)):
+    d.point((x, y), fill=(220, 255, 255, 255))
+img.save(f"{RES_OUT}/wisp.png")
+
+# Doorkeeper: a tall faceless figure in a long grey coat and hat (20x30)
+img = Image.new("RGBA", (20, 30), CLEAR); d = ImageDraw.Draw(img)
+coat, dark = (110, 110, 128, 255), (60, 60, 75, 255)
+d.rectangle([5, 0, 14, 3], fill=dark); d.rectangle([3, 3, 16, 4], fill=dark)   # hat
+d.rectangle([6, 5, 13, 11], fill=(185, 185, 195, 255))                         # pale blank face
+d.point((8, 8), fill=(60, 60, 80, 255)); d.point((11, 8), fill=(60, 60, 80, 255))
+d.polygon([(4, 12), (15, 12), (17, 29), (2, 29)], fill=coat, outline=INK)      # coat
+d.line([(9, 13), (9, 28)], fill=dark)
+d.rectangle([1, 13, 3, 24], fill=coat, outline=INK)                            # long arms
+d.rectangle([16, 13, 18, 24], fill=coat, outline=INK)
+img.save(f"{RES_OUT}/doorkeeper.png")
+
+# memory shard: a glowing crystal (8x10)
+img = Image.new("RGBA", (8, 10), CLEAR); d = ImageDraw.Draw(img)
+d.polygon([(4, 0), (7, 4), (4, 9), (0, 4)], fill=(150, 210, 255, 255), outline=(80, 130, 220, 255))
+d.line([(4, 1), (4, 7)], fill=(235, 250, 255, 255))
+img.save(f"{RES_OUT}/memory_shard.png")
+
+# tip coin (8x8)
+img = Image.new("RGBA", (8, 8), CLEAR); d = ImageDraw.Draw(img)
+d.ellipse([0, 0, 7, 7], fill=(250, 200, 60, 255), outline=(170, 120, 20, 255))
+d.line([(4, 2), (4, 5)], fill=(170, 120, 20, 255)); d.point((3, 3), fill=(170, 120, 20, 255)); d.point((5, 4), fill=(170, 120, 20, 255))
+img.save(f"{RES_OUT}/tip_coin.png")
+
+# static bolt (8x8 zigzag spark)
+img = Image.new("RGBA", (8, 8), CLEAR); d = ImageDraw.Draw(img)
+d.line([(0, 3), (3, 1), (4, 5), (7, 3)], fill=(190, 250, 255, 255), width=2)
+d.point((4, 4), fill=(255, 255, 255, 255))
+img.save(f"{RES_OUT}/static_bolt.png")
+
+# bell ring: a thin pale-yellow circle (48x48), scaled up in game
+img = Image.new("RGBA", (48, 48), CLEAR); d = ImageDraw.Draw(img)
+d.ellipse([1, 1, 46, 46], outline=(255, 240, 160, 230), width=2)
+d.ellipse([5, 5, 42, 42], outline=(255, 250, 210, 90), width=1)
+img.save(f"{RES_OUT}/bell_ring.png")
+
+print(len(os.listdir(OUT)), "street sprites,", len(os.listdir(RES_OUT)), "runtime sprites")

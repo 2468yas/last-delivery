@@ -22,6 +22,7 @@ public class HazardSpawner : MonoBehaviour
     public float northSidewalkY = 2.05f;
     public float southSidewalkY = -2.05f;
     public float northGutterY = 1.3f;     // edge of the road next to the houses
+    public float southGutterY = -1.3f;
 
     public int Level { get; private set; }
     public bool Paused => player == null || !player.enabled;
@@ -37,6 +38,13 @@ public class HazardSpawner : MonoBehaviour
 
     void Start()
     {
+        // Shubh: the street is longer now and has houses on both sides; take its ends from StreetLayout
+        if (StreetLayout.Instance != null)
+        {
+            streetLeft = StreetLayout.Instance.left;
+            streetRight = StreetLayout.Instance.right;
+        }
+
         player = PlayerMovement.Instance != null ? PlayerMovement.Instance : FindAnyObjectByType<PlayerMovement>();
         if (player != null) stack = player.GetComponent<StackBalance>();
         Level = Mathf.Clamp(StoryData.GetDay(GameState.Get().data.currentDay).hazardLevel, 1, 5);
@@ -115,12 +123,14 @@ public class HazardSpawner : MonoBehaviour
             tries++;
             float x = Random.Range(streetLeft + 4f, streetRight - 4f);
 
-            // mostly on the north side where she walks: sidewalk or the gutter next to it
+            // houses are on both sides now: sidewalks and gutters on either side, sometimes the road
             float roll = Random.value;
-            float y = roll < 0.45f ? northSidewalkY : roll < 0.8f ? northGutterY : Random.Range(southLaneY, northLaneY);
+            float y = roll < 0.22f ? northSidewalkY : roll < 0.42f ? northGutterY
+                    : roll < 0.64f ? southSidewalkY : roll < 0.84f ? southGutterY
+                    : Random.Range(southLaneY, northLaneY);
 
             bool blocked = false;
-            if (y > northGutterY - 0.1f)
+            if (Mathf.Abs(y) > northGutterY - 0.1f)
                 foreach (float d in doors) if (Mathf.Abs(d - x) < 1.6f) { blocked = true; break; }
             foreach (Puddle p in Puddles) if (Vector2.Distance(p.transform.position, new Vector2(x, y)) < 3f) { blocked = true; break; }
             if (blocked) continue;

@@ -12,6 +12,7 @@ public class HouseVisual : MonoBehaviour
     [Header("Shown in game")]
     public string displayName = "14 Elm St";     // address label above the house
     public string residentName = "June";         // who signs the note
+    public bool labelBelow = false;              // south-side houses: address under the house, not on the sidewalk
 
     [Header("Legacy (old test street, not used by ShiftManager)")]
     public string goodMemory = "";
@@ -42,7 +43,8 @@ public class HouseVisual : MonoBehaviour
         get
         {
             if (sr == null) sr = GetComponent<SpriteRenderer>();
-            return new Vector3(transform.position.x, sr.bounds.max.y + 0.35f, 0f);
+            float y = labelBelow ? sr.bounds.min.y - 0.35f : sr.bounds.max.y + 0.35f;
+            return new Vector3(transform.position.x, y, 0f);
         }
     }
 
