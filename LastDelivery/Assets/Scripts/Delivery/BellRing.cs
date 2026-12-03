@@ -18,6 +18,14 @@ public class BellRing : MonoBehaviour
         ring.sr.sortingOrder = 8;
     }
 
+    // a soft warm light that blooms around her and fades (drawn over the street, under her)
+    public static void SpawnGlow(Vector2 center, float radius, float seconds)
+    {
+        BellGlow glow = new GameObject("Bell Glow").AddComponent<BellGlow>();
+        glow.transform.position = center;
+        glow.Begin(radius, seconds);
+    }
+
     void Update()
     {
         age += Time.deltaTime;
@@ -29,3 +37,4 @@ public class BellRing : MonoBehaviour
         if (age >= Duration) Destroy(gameObject);
     }
 }
+

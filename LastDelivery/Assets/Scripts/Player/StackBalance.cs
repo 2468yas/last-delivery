@@ -9,7 +9,13 @@ using UnityEngine;
 //   - moving the way it leans pulls it back up
 //   - holding SHIFT / LB steadies it (stronger hands) but she walks at half speed
 //   - cars, splashes and wind (HazardSpawner) shove it with Push()
-// At 100% it falls: PizzaStack.Crush() (Shubh's code counts the delivery as crushed).
+// At 100% it falls: PizzaStack.Crush() (Shubh's code counts every box on the stack as crushed).
+//
+// Round 2 changes (Shubh, Dec 2): playtesters found the stack far too easy, so it's harder:
+//   - stronger fall and more wobble (numbers below, about 10x more falls in a quick sim if you
+//     never steady, and none if you steady whenever the marker reaches yellow)
+//   - she can now carry up to 3 orders at once (PizzaStack.Count). Every extra box makes the
+//     stack fall faster and wobble more, so taking more orders is a risk for more tips.
 //
 // Added to the player automatically by PlayerMovement, no setup needed.
 public class StackBalance : MonoBehaviour
@@ -17,14 +23,20 @@ public class StackBalance : MonoBehaviour
     [Header("Sway feel (tested in a quick sim, tweak while playing)")]
     public float handStrength = 6f;        // pull back to the middle
     public float handLimit = 0.45f;        // hands can't pull harder than this much lean
-    public float gravity = 4.2f;           // the further it leans, the harder it wants to fall
-    public float damping = 1.4f;
-    public float accelEffect = 0.16f;      // how much speeding up / braking tips it
-    public float walkJitter = 0.35f;       // random wobble while walking, grows each day
+    public float gravity = 4.7f;           // the further it leans, the harder it wants to fall (was 4.2)
+    public float damping = 1.3f;           // (was 1.4)
+    public float accelEffect = 0.2f;       // how much speeding up / braking tips it (was 0.16)
+    public float walkJitter = 0.5f;        // random wobble while walking, grows each day (was 0.35)
     public float steadyStrength = 1.6f;    // hands x this while steadying
+    public float perDayWobble = 0.3f;      // extra wobble per hazard level (was 0.25)
+
+    [Header("Taller stack (each box after the first)")]
+    public float extraBoxGravity = 0.1f;   // +10% fall per extra box
+    public float extraBoxWobble = 0.25f;   // +25% wobble and momentum per extra box
+    public float addBoxJolt = 0.25f;       // shove when another box lands on top
 
     [Header("Look")]
-    public int boxCount = 3;
+    public int boxCount = PizzaStack.MaxBoxes;   // boxes built (only PizzaStack.Count are shown)
     public float maxAngle = 40f;           // tilt at 100% sway
     public Vector2 handOffset = new Vector2(0f, 0.05f);   // where she holds the bottom box
     public float meterHeight = 1.55f;
@@ -59,6 +71,7 @@ public class StackBalance : MonoBehaviour
     void OnEnable()
     {
         PizzaStack.PickedUp += OnPickedUp;
+        PizzaStack.Added += OnAdded;
         PizzaStack.WasCrushed += OnCrushed;
         PizzaStack.Delivered += OnDelivered;
     }
@@ -66,6 +79,7 @@ public class StackBalance : MonoBehaviour
     void OnDisable()
     {
         PizzaStack.PickedUp -= OnPickedUp;
+        PizzaStack.Added -= OnAdded;
         PizzaStack.WasCrushed -= OnCrushed;
         PizzaStack.Delivered -= OnDelivered;
     }
@@ -73,8 +87,8 @@ public class StackBalance : MonoBehaviour
     void Start()
     {
         SaveData d = GameState.Get().data;
-        int level = StoryData.GetDay(d.currentDay).hazardLevel;
-        dayFactor = 1f + 0.25f * (level - 1);                          // Monday 1x ... storm 2x wobble
+        int level = StoryData.Current.hazardLevel;
+        dayFactor = 1f + perDayWobble * (level - 1);                   // Monday 1x ... storm 2.2x wobble
         bagFactor = d.ownedUpgrades.Contains("better_bag") ? 0.75f : 1f;
         holderFactor = d.ownedUpgrades.Contains("box_holder") ? 1.25f : 1f;
     }
@@ -97,17 +111,21 @@ public class StackBalance : MonoBehaviour
         float dt = Time.fixedDeltaTime;
         bool steady = movement.Steadying;
 
+        int extra = Mathf.Max(0, PizzaStack.Count - 1);
+        float tallFall = 1f + extraBoxGravity * extra;
+        float tallWobble = 1f + extraBoxWobble * extra;
+
         float hands = handStrength * holderFactor * (steady ? steadyStrength : 1f);
         float handPull = -Mathf.Clamp(sway, -handLimit, handLimit) * hands;
-        float fall = gravity * sway;
+        float fall = gravity * tallFall * sway;
 
         // speeding up to the right leaves the stack behind (it leans left), like a real stack
-        float fromMomentum = -accelEffect * bagFactor * movement.Acceleration.x;
+        float fromMomentum = -accelEffect * tallWobble * bagFactor * movement.Acceleration.x;
 
         // a little wobble while walking (more on later days, none when standing still)
         float walk = movement.Velocity.magnitude / Mathf.Max(0.01f, movement.carryingSpeed);
         float noise = (Mathf.PerlinNoise(Time.time * 1.7f, noiseSeed) - 0.5f) * 2f;
-        float jitter = noise * walkJitter * walk * dayFactor * bagFactor * (steady ? 0.3f : 1f);
+        float jitter = noise * walkJitter * tallWobble * walk * dayFactor * bagFactor * (steady ? 0.3f : 1f);
         if (movement.InPuddle) jitter *= 2f;   // slippery
 
         swayVelocity += (handPull + fall + fromMomentum + jitter) * dt;
@@ -153,6 +171,15 @@ public class StackBalance : MonoBehaviour
         ShowStack(true);
     }
 
+    // another order stacked on top: show the new box and give the stack a little shove
+    void OnAdded()
+    {
+        if (falling) return;
+        ResetBoxes();
+        swayVelocity += (Random.value < 0.5f ? -1f : 1f) * addBoxJolt;
+        AudioManager.Play("pickup", 0.6f);
+    }
+
     void OnCrushed()
     {
         if (!falling) StartCoroutine(FallOver(Mathf.Sign(sway == 0f ? 1f : sway)));
@@ -161,6 +188,12 @@ public class StackBalance : MonoBehaviour
 
     void OnDelivered()
     {
+        if (PizzaStack.HasPizza)
+        {
+            // still carrying more orders: one box less, keep the lean (a bit calmer)
+            if (!falling && !PizzaStack.Crushed) { ResetBoxes(); swayVelocity *= 0.5f; }
+            return;
+        }
         StopAllCoroutines();
         falling = false;
         ShowStack(false);
@@ -177,6 +210,7 @@ public class StackBalance : MonoBehaviour
         float[] spin = new float[boxes.Length];
         for (int i = 0; i < boxes.Length; i++)
         {
+            if (!boxes[i].gameObject.activeSelf) continue;   // only the boxes she was carrying
             boxes[i].transform.SetParent(null, true);   // let them fly free in the world
             vel[i] = new Vector3(dir * Random.Range(1.5f, 3.5f), Random.Range(2f, 4f), 0f);
             spin[i] = -dir * Random.Range(200f, 500f);
@@ -269,7 +303,7 @@ public class StackBalance : MonoBehaviour
             t.localRotation = Quaternion.identity;
             t.localScale = Vector3.one;
             boxes[i].color = Color.white;
-            boxes[i].gameObject.SetActive(true);
+            boxes[i].gameObject.SetActive(i < Mathf.Max(1, PizzaStack.Count));
         }
         pivot.localRotation = Quaternion.identity;
     }
@@ -285,7 +319,7 @@ public class StackBalance : MonoBehaviour
             swayVelocity = 0f;
         }
         pivot.gameObject.SetActive(on);
-        foreach (SpriteRenderer b in boxes) b.gameObject.SetActive(on);
+        for (int i = 0; i < boxes.Length; i++) boxes[i].gameObject.SetActive(on && i < Mathf.Max(1, PizzaStack.Count));
         meter.SetActive(on);
         hint.gameObject.SetActive(on);
     }

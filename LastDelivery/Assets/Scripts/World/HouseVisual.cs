@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -31,6 +32,7 @@ public class HouseVisual : MonoBehaviour
     public static readonly List<HouseVisual> All = new List<HouseVisual>();
 
     SpriteRenderer sr;
+    float glowTimer;     // > 0 while the bell's light is showing the vivid version
 
     void OnEnable() { if (!All.Contains(this)) All.Add(this); }
     void OnDisable() { All.Remove(this); }
@@ -72,6 +74,7 @@ public class HouseVisual : MonoBehaviour
     public void Refresh()
     {
         if (sr == null) return;
+        if (glowTimer > 0f) return;   // the bell's light is on it, FlashVivid puts it back after
         MemoryState state = GameState.Get().GetHouseState(houseId);
 
         Sprite art = state == MemoryState.Vivid ? vividSprite : state == MemoryState.Faded ? fadedSprite : normalSprite;
@@ -90,6 +93,37 @@ public class HouseVisual : MonoBehaviour
             case MemoryState.Faded:  sr.color = Color.Lerp(baseColor, new Color(0.55f, 0.55f, 0.6f), 0.8f); break;
             default:                 sr.color = Color.HSVToRGB(h, s * 0.8f, v * 0.85f); break;
         }
+    }
+
+    // Ringing the bell lights up the houses around her: for a few seconds they show their vivid
+    // version, then flicker back to how she really remembers them (PlayerBell calls this).
+    public void FlashVivid(float seconds)
+    {
+        if (sr == null) return;
+        bool already = glowTimer > 0f;
+        glowTimer = Mathf.Max(glowTimer, seconds);
+        if (vividSprite != null) sr.sprite = vividSprite;
+        sr.color = new Color(1f, 0.96f, 0.86f);
+        if (!already) { StopAllCoroutines(); StartCoroutine(GlowThenFade()); }
+    }
+
+    IEnumerator GlowThenFade()
+    {
+        while (glowTimer > 0f)
+        {
+            glowTimer -= Time.deltaTime;
+            yield return null;
+        }
+        // a short flicker between the bright memory and the real one
+        for (int i = 0; i < 3; i++)
+        {
+            glowTimer = 0f; Refresh();
+            yield return new WaitForSeconds(0.08f);
+            if (vividSprite != null) sr.sprite = vividSprite;
+            yield return new WaitForSeconds(0.06f);
+        }
+        glowTimer = 0f;
+        Refresh();
     }
 
     // shows the delivery spot in the Scene view

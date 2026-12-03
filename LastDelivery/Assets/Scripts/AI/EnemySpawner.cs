@@ -26,8 +26,11 @@ public class EnemySpawner : MonoBehaviour
 
     void Start()
     {
-        int day = GameState.Get().data.currentDay;
-        hazardLevel = StoryData.GetDay(day).hazardLevel;
+        DayInfo day = StoryData.Current;
+        hazardLevel = day.hazardLevel;
+
+        // the tutorial shift places its one Shade by hand (ShiftManager calls SpawnAt)
+        if (day.isTutorial) return;
 
         foreach (EnemyKind kind in new[] { EnemyKind.Shade, EnemyKind.StaticWisp })
         {
@@ -37,7 +40,7 @@ public class EnemySpawner : MonoBehaviour
             slots.Add(slot);
         }
 
-        SpawnDoorkeepers(StoryData.GetDay(day));
+        SpawnDoorkeepers(day);
     }
 
     void Update()
@@ -60,6 +63,12 @@ public class EnemySpawner : MonoBehaviour
     }
 
     // ---------------- spawning ----------------
+
+    // one enemy at an exact spot (used by the tutorial shift)
+    public Enemy SpawnAt(EnemyKind kind, Vector2 position)
+    {
+        return Create(EnemyStats.Load(kind), StreetLayout.ClampToStreet(position));
+    }
 
     Enemy SpawnRoaming(EnemyStats stats)
     {

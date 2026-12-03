@@ -13,7 +13,8 @@ public class AudioManager : MonoBehaviour
     AudioSource music;
     readonly Dictionary<string, AudioClip> cache = new Dictionary<string, AudioClip>();
 
-    public static float MusicVolume = 0.35f;
+    public static float MusicVolume = 0.35f;     // music at 100% on the settings slider
+    static float duck = 1f;                      // quieter while the notebook is open
 
     static AudioManager Get()
     {
@@ -25,9 +26,25 @@ public class AudioManager : MonoBehaviour
             instance.sfx = go.AddComponent<AudioSource>();
             instance.music = go.AddComponent<AudioSource>();
             instance.music.loop = true;
-            instance.music.volume = MusicVolume;
+            instance.music.ignoreListenerPause = true;
+            ApplyVolumes();
         }
         return instance;
+    }
+
+    // called by GameSettings when a slider moves
+    public static void ApplyVolumes()
+    {
+        if (instance == null) return;
+        instance.sfx.volume = GameSettings.Sfx;
+        instance.music.volume = MusicVolume * 2f * GameSettings.Music * duck;
+    }
+
+    // the pause notebook makes the music quieter instead of stopping it
+    public static void Duck(bool on)
+    {
+        duck = on ? 0.35f : 1f;
+        ApplyVolumes();
     }
 
     public static void Play(string name, float volume = 1f)
@@ -44,7 +61,7 @@ public class AudioManager : MonoBehaviour
         AudioClip clip = a.Load(name);
         if (clip == null || (a.music.clip == clip && a.music.isPlaying)) return;
         a.music.clip = clip;
-        a.music.volume = MusicVolume;
+        ApplyVolumes();
         a.music.Play();
     }
 

@@ -45,3 +45,6 @@ crashlytics-build.properties
 # Mac
 .DS_Store
 *.slnx
+
+# Burst output from Web builds (not project files)
+LastDelivery/Data/

@@ -19,9 +19,10 @@ public class UpgradeShop : MonoBehaviour
 
     void Start()
     {
-        Canvas c = UIHelper.MakeCanvas(new Color(0.06f, 0.08f, 0.19f));
-        UIHelper.MakeText(c, "CORNER SLICE SHOP", new Vector2(0, 230), 48, new Color(1f, 0.54f, 0.16f));
-        moneyText = UIHelper.MakeText(c, "", new Vector2(0, 170), 30, Color.white);
+        Canvas c = UIHelper.MakeCanvas(UIHelper.Night);
+        UIHelper.Outlined(UIHelper.MakeText(c.transform, "CORNER SLICE SHOP", new Vector2(0, 240), 48, new Color(1f, 0.56f, 0.24f), UIHelper.Sign), 3f, 0.6f);
+        UIHelper.MakeText(c.transform, "Spend your tips before the next shift", new Vector2(0, 196), 20, new Color(0.75f, 0.8f, 0.95f));
+        moneyText = UIHelper.MakeText(c.transform, "", new Vector2(0, 156), 30, UIHelper.WarmLight, UIHelper.Bold);
 
         // one button per upgrade
         for (int i = 0; i < Upgrades.Length; i++)

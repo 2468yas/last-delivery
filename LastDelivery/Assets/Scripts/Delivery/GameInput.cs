@@ -31,6 +31,25 @@ public static class GameInput
 
     public static string BellName => Gamepad.current != null ? "X" : "Q";
 
+    // open / close the notebook (pause menu): ESC or P on keyboard, Start / Options on a controller
+    public static bool PausePressed()
+    {
+        Keyboard k = Keyboard.current;
+        Gamepad g = Gamepad.current;
+        return (k != null && (k.escapeKey.wasPressedThisFrame || k.pKey.wasPressedThisFrame)) ||
+               (g != null && g.startButton.wasPressedThisFrame);
+    }
+
+    public static string PauseName => Gamepad.current != null ? "START" : "ESC";
+
+    // back out of a menu page: ESC / Backspace or B / Circle
+    public static bool BackPressed()
+    {
+        Keyboard k = Keyboard.current;
+        Gamepad g = Gamepad.current;
+        return (k != null && k.backspaceKey.wasPressedThisFrame) || (g != null && g.buttonEast.wasPressedThisFrame);
+    }
+
     // debug: show each enemy's current state above its head
     public static bool ToggleStateLabelsPressed()
     {

@@ -3,17 +3,19 @@ using UnityEngine;
 
 // All the writing for the shifts in one place: intro cards, orders, resident notes
 // and the memory fragment each shift gives. Edit the text here, no scene changes needed.
+public enum Weather { Clear, Rain, NeonRain }
+
 public class OrderInfo
 {
     public string houseId;
     public string food;
     public string clue;   // what the player has to spot on the house
 
-    public OrderInfo(string houseId, string food)
+    public OrderInfo(string houseId, string food, string clueOverride = null)
     {
         this.houseId = houseId;
         this.food = food;
-        clue = StoryData.Clue(houseId);
+        clue = clueOverride ?? StoryData.Clue(houseId);
     }
 }
 
@@ -28,6 +30,12 @@ public class DayInfo
     public Color grass;             // camera background
     public Color tint;              // weather overlay on the screen (alpha = strength)
     public int hazardLevel;         // for Yasin's hazards: 1 = calm ... 5 = storm
+    public Weather weather;         // rain over the street (WeatherRain)
+    public int rainDrops;           // how heavy (0 = default)
+    public int startMinutes = 17 * 60;   // clock at the start of the shift (5:00 PM)
+    public bool isTutorial;         // the short shift before Monday (see StoryData.Tutorial)
+    public int[] tripSizes;         // tutorial only: how many orders she takes on each trip
+    public float blackoutX;         // tutorial only: walking past this x on the last order cuts to black
 }
 
 public static class StoryData
@@ -82,6 +90,14 @@ public static class StoryData
         { "theo_5_willow|3|False",   "This isn't real, you know. None of us are." },
         { "nate_1_elm|3|True",       "Hey... be careful on the bridge tonight. It's slick when it rains." },
         { "rourke_3_river|3|True",   "Your apartment is still empty. Funny. I could have sworn I saw you go in." },
+
+        // the tutorial shift (day 0): ordinary on purpose, with one or two things that only make sense later
+        { "nate_1_elm|0|True",       "Late one tonight, huh? Thanks. Get home safe." },
+        { "nate_1_elm|0|False",      "Bit squashed, but hey, it's late. Get home safe." },
+        { "dana_7_elm|0|True",       "You're soaked. Sal's really making you do the whole route in this?" },
+        { "dana_7_elm|0|False",      "Rough night? You look like you've been out in this for hours." },
+        { "june_14_elm|0|True",      "Is that you, sweetheart? Go straight home after this. The river's high tonight." },
+        { "june_14_elm|0|False",     "Oh, honey, don't worry about the box. Just go home. The river's high tonight." },
     };
 
     public static string Note(string houseId, int day, bool intact)
@@ -93,6 +109,53 @@ public static class StoryData
 
     // ---------------- days ----------------
     static DayInfo[] days;
+    static DayInfo tutorial;
+
+    // the shift being played right now (the tutorial shift before Monday, or the saved day)
+    public static DayInfo Current
+    {
+        get
+        {
+            GameState gs = GameState.Get();
+            return gs.inTutorial ? Tutorial : GetDay(gs.data.currentDay);
+        }
+    }
+
+    // A short late-night shift that plays once, right after New Game. It teaches the loop by doing:
+    //   trip 1: one order next door (pick up, walk, deliver)
+    //   trip 2: two orders at once, one across the street (stacking, crosswalks, a Shade and the bell)
+    //   trip 3: one order across Mill Bridge. Partway down the street it cuts to black, and Monday starts.
+    // No explanation on purpose: the player should only slowly work out what that last order was.
+    public static DayInfo Tutorial
+    {
+        get
+        {
+            if (tutorial != null) return tutorial;
+            tutorial = new DayInfo
+            {
+                name = "Late shift",
+                intro = new string[0],
+                orders = new List<OrderInfo> {
+                    new OrderInfo("nate_1_elm", "Small Cheese"),
+                    new OrderInfo("dana_7_elm", "Large Pepperoni"),
+                    new OrderInfo("june_14_elm", "Large Veggie, no meat"),
+                    new OrderInfo("mill_bridge", "Large Pepperoni", "across Mill Bridge. Head east") },
+                tripSizes = new[] { 1, 2, 1 },
+                blackoutX = 66f,
+                goodMemory = "",
+                badMemory = "",
+                music = "music_uneasy",          // same eerie track as Friday
+                grass = new Color(0.10f, 0.16f, 0.22f),
+                tint = new Color(0.04f, 0.07f, 0.20f, 0.42f),
+                hazardLevel = 1,
+                weather = Weather.NeonRain,
+                rainDrops = 120,
+                startMinutes = 22 * 60 + 40,     // 10:40 PM
+                isTutorial = true,
+            };
+            return tutorial;
+        }
+    }
 
     public static DayInfo GetDay(int day)
     {
@@ -165,6 +228,8 @@ public static class StoryData
             grass = new Color(0.27f, 0.42f, 0.30f),
             tint = new Color(0.15f, 0.22f, 0.40f, 0.30f),
             hazardLevel = 3,
+            weather = Weather.Rain,
+            rainDrops = 80,
         };
 
         // Thursday and Friday: placeholder until the story is written
@@ -184,6 +249,8 @@ public static class StoryData
             grass = new Color(0.20f, 0.32f, 0.30f),
             tint = new Color(0.08f, 0.15f, 0.35f, 0.40f),
             hazardLevel = 4,
+            weather = Weather.NeonRain,
+            rainDrops = 130,
         };
 
         days[4] = new DayInfo
@@ -200,6 +267,8 @@ public static class StoryData
             grass = new Color(0.12f, 0.18f, 0.28f),
             tint = new Color(0.05f, 0.10f, 0.30f, 0.50f),
             hazardLevel = 5,
+            weather = Weather.NeonRain,
+            rainDrops = 170,
         };
     }
 }

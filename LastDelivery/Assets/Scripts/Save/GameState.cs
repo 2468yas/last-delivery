@@ -15,6 +15,9 @@ public class GameState : MonoBehaviour
     public int shiftTips = 0;
     public string shiftFragment = "";
 
+    // true during the short tutorial shift that plays right after New Game (never saved)
+    public bool inTutorial = false;
+
     public const int TipsIntact = 12;
     public const int TipsCrushed = 2;
     public const int MinScore = -3;
@@ -48,7 +51,13 @@ public class GameState : MonoBehaviour
     // a delivery finished: good = intact, otherwise crushed
     public void RecordDelivery(string houseId, bool good, string fragment)
     {
-        int tips = good ? TipsIntact : TipsCrushed;
+        RecordDelivery(houseId, good, fragment, good ? TipsIntact : TipsCrushed);
+    }
+
+    // same, with the tip worked out by the shift (fast and stacked deliveries tip more)
+    public void RecordDelivery(string houseId, bool good, string fragment, int tips)
+    {
+        tips = Mathf.Max(0, tips);
         data.tips += tips;
         shiftTips += tips;
         ChangeHouseScore(houseId, good ? 1 : -1);
