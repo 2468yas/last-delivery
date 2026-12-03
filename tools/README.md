@@ -28,3 +28,14 @@ Both overwrite the existing files, so commit or back up anything you edited by h
   - `music_calm`: C major, 118 BPM (Monday)
   - `music_uneasy`: A minor, 92 BPM, detuned lead (Tuesday onward)
 - Which track plays on which day is set by `music` in `StoryData.cs`.
+
+## Art v2 (`generate_art_v2.py`, Yasin)
+```
+python tools/generate_art_v2.py
+```
+- Redraws the street sprites with more detail (shingles, siding, shutters, sills, porch lamps, brick shop front, shaded player/tree/car) and the enemies and pick-ups (shaded Shade, layered Wisp glow, Doorkeeper with coat buttons and a key). Same file names and sizes, so nothing in the scenes moves.
+- **7 memory stages per house** in `Resources/Art/Houses`: `faded3, faded2, faded1, normal, vivid1, vivid2, vivid3` (score -3 to +3), front and `_back`. `HouseVisual` picks the stage from the saved score through `HouseStageArt`, so every delivery visibly changes the house.
+  - vivid: warm lit windows and curtains, flowers, then flower boxes, then string lights and sparkles at +3
+  - faded: greying out, cracks, then a missing roof chunk and a boarded window, then the house dissolving at the edges at -3
+- `PixelArtImporter` (Editor) gives anything in `Resources/Art` the art bible import settings automatically.
+- Run this after `generate_sprites.py` if you run both, since it overwrites the same street files.
