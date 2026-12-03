@@ -74,6 +74,16 @@ public class HouseVisual : MonoBehaviour
         if (sr == null) return;
         MemoryState state = GameState.Get().GetHouseState(houseId);
 
+        // Yasin: 7-stage art (faded3 ... vivid3) from Resources/Art/Houses, one look per score
+        bool back = normalSprite != null ? normalSprite.name.EndsWith("_back") : labelBelow;
+        Sprite stageArt = HouseStageArt.Get(houseId, GameState.Get().GetHouseScore(houseId), back);
+        if (stageArt != null)
+        {
+            sr.sprite = stageArt;
+            sr.color = Color.white;
+            return;
+        }
+
         Sprite art = state == MemoryState.Vivid ? vividSprite : state == MemoryState.Faded ? fadedSprite : normalSprite;
         if (art != null)
         {
