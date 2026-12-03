@@ -16,5 +16,15 @@ public class PixelArtImporter : AssetPostprocessor
         ti.textureCompression = TextureImporterCompression.Uncompressed;
         ti.mipmapEnabled = false;
         ti.alphaIsTransparency = true;
+
+        // ground tiles get drawn in Tiled mode, which needs a full-rect mesh
+        if (assetPath.Contains("/Street/tile_"))
+        {
+            TextureImporterSettings settings = new TextureImporterSettings();
+            ti.ReadTextureSettings(settings);
+            settings.spriteMeshType = SpriteMeshType.FullRect;
+            ti.SetTextureSettings(settings);
+            ti.wrapMode = TextureWrapMode.Repeat;
+        }
     }
 }

@@ -412,3 +412,151 @@ for a in range(0, 360, 45):
 img.save(f"{RES_OUT}/bell_ring.png")
 
 print("houses:", len(HOUSES), "x", len(STAGES), "stages x 2 views ->", STAGE_OUT)
+
+# =====================================================================
+# Street dressing (Resources/Art/Street) - loaded at runtime by StreetDressing.cs
+# tile_* sprites are tileable (StreetDressing draws them in Tiled mode)
+# =====================================================================
+ST_OUT = os.path.join(RES_OUT, "Street")
+os.makedirs(ST_OUT, exist_ok=True)
+R = random.Random(385)
+
+def tile(name, w, h, base, specks, lines=None):
+    img = Image.new("RGBA", (w, h), rgba(base)); px = img.load()
+    for col, n in specks:
+        for _ in range(n): px[R.randrange(w), R.randrange(h)] = rgba(col)
+    if lines: lines(ImageDraw.Draw(img))
+    img.save(f"{ST_OUT}/{name}.png")
+
+# asphalt: grey with darker/lighter grit and a thin crack
+def cracks(d):
+    d.line([(3, 20), (7, 23), (9, 22), (13, 26)], fill=(78, 78, 84, 255))
+    d.line([(22, 5), (24, 8), (23, 11)], fill=(78, 78, 84, 255))
+tile("tile_asphalt", 32, 32, (112, 112, 118), [((98, 98, 104), 90), ((128, 128, 134), 60), ((90, 90, 96), 20)], cracks)
+# sidewalk: light slabs with seams
+def slabs(d):
+    d.line([(0, 15), (15, 15)], fill=(178, 178, 180, 255)); d.line([(15, 0), (15, 15)], fill=(178, 178, 180, 255))
+    d.line([(0, 0), (15, 0)], fill=(222, 222, 224, 255)); d.line([(0, 0), (0, 15)], fill=(222, 222, 224, 255))
+tile("tile_sidewalk", 16, 16, (205, 205, 207), [((192, 192, 195), 14), ((215, 215, 218), 8)], slabs)
+# grass: white-ish so the day's grass color can tint it, with darker tufts and a few flowers
+def tufts(d):
+    for _ in range(14):
+        x, y = R.randrange(32), R.randrange(32)
+        d.point((x, y), fill=(150, 150, 150, 255)); d.point((x, (y + 1) % 32), fill=(175, 175, 175, 255))
+    for _ in range(3):
+        x, y = R.randrange(32), R.randrange(32)
+        d.point((x, y), fill=(255, 255, 255, 255))
+tile("tile_grass", 32, 32, (215, 215, 215), [((200, 200, 200), 80), ((230, 230, 230), 50)], tufts)
+
+def sprite(name, w, h, fn):
+    img = Image.new("RGBA", (w, h), CLEAR); fn(ImageDraw.Draw(img)); img.save(f"{ST_OUT}/{name}.png")
+
+def hydrant(d):
+    d.rectangle([3, 3, 8, 13], fill=(205, 45, 40, 255), outline=INK)
+    d.rectangle([2, 2, 9, 4], fill=(225, 70, 60, 255), outline=INK)
+    d.rectangle([4, 0, 7, 2], fill=(205, 45, 40, 255), outline=INK)
+    d.rectangle([0, 6, 2, 8], fill=(180, 35, 35, 255), outline=INK); d.rectangle([9, 6, 11, 8], fill=(180, 35, 35, 255), outline=INK)
+    d.line([(4, 4), (4, 12)], fill=(240, 110, 100, 255))
+    d.rectangle([2, 13, 9, 14], fill=(90, 90, 95, 255))
+sprite("hydrant", 12, 15, hydrant)
+
+def bench(d):
+    d.rectangle([0, 2, 23, 4], fill=(150, 95, 55, 255), outline=INK)        # back rest
+    d.rectangle([0, 7, 23, 9], fill=(170, 110, 65, 255), outline=INK)       # seat
+    d.line([(1, 3), (22, 3)], fill=(185, 125, 80, 255))
+    for x in (2, 20): d.rectangle([x, 4, x + 1, 13], fill=(60, 60, 70, 255))
+sprite("bench", 24, 14, bench)
+
+def bush(d):
+    d.ellipse([0, 4, 13, 15], fill=(45, 120, 55, 255), outline=INK)
+    d.ellipse([8, 2, 21, 15], fill=(55, 135, 60, 255), outline=INK)
+    d.ellipse([3, 6, 9, 10], fill=(85, 165, 85, 255)); d.ellipse([12, 4, 17, 8], fill=(85, 165, 85, 255))
+    for x, y in ((5, 11), (15, 10), (11, 6)): d.point((x, y), fill=(130, 200, 120, 255))
+sprite("bush", 22, 16, bush)
+
+def flowers(d):
+    for i, x in enumerate(range(1, 20, 3)):
+        d.line([(x, 5), (x, 9)], fill=(60, 140, 60, 255))
+        d.point((x, 4), fill=[(255, 90, 160, 255), (255, 220, 60, 255), (255, 255, 255, 255), (160, 120, 255, 255)][i % 4])
+        d.point((x - 1, 4), fill=[(255, 140, 190, 255), (255, 235, 130, 255), (230, 230, 240, 255), (190, 160, 255, 255)][i % 4])
+    d.line([(0, 9), (20, 9)], fill=(110, 75, 45, 255))
+sprite("flowers", 21, 10, flowers)
+
+def fence(d):
+    d.line([(0, 4), (31, 4)], fill=(235, 235, 230, 255)); d.line([(0, 8), (31, 8)], fill=(235, 235, 230, 255))
+    for x in range(1, 32, 4):
+        d.polygon([(x, 2), (x + 1, 0), (x + 2, 2), (x + 2, 11), (x, 11)], fill=(245, 245, 240, 255), outline=(150, 150, 150, 255))
+sprite("fence", 32, 12, fence)
+
+def trashcan(d):
+    d.rectangle([1, 3, 9, 14], fill=(80, 105, 95, 255), outline=INK)
+    d.rectangle([0, 1, 10, 3], fill=(95, 125, 110, 255), outline=INK)
+    for x in (3, 5, 7): d.line([(x, 5), (x, 12)], fill=(65, 88, 80, 255))
+    d.rectangle([4, 0, 6, 1], fill=(60, 60, 60, 255))
+sprite("trashcan", 11, 15, trashcan)
+
+def streetsign(d):
+    d.rectangle([7, 6, 8, 29], fill=(120, 120, 128, 255))
+    d.rectangle([0, 0, 15, 5], fill=(40, 120, 70, 255), outline=(240, 240, 240, 255))
+    d.line([(2, 2), (13, 2)], fill=(240, 240, 240, 255)); d.line([(3, 3), (9, 3)], fill=(240, 240, 240, 255))
+    d.rectangle([5, 28, 10, 29], fill=(90, 90, 95, 255))
+sprite("streetsign", 16, 30, streetsign)
+
+def manhole(d):
+    d.ellipse([0, 0, 13, 6], fill=(70, 70, 76, 255), outline=(50, 50, 55, 255))
+    for x in range(3, 12, 3): d.line([(x, 2), (x, 4)], fill=(95, 95, 100, 255))
+sprite("manhole", 14, 7, manhole)
+
+def busstop(d):
+    d.rectangle([1, 0, 4, 33], fill=(120, 120, 130, 255))
+    d.rectangle([0, 0, 13, 8], fill=(40, 90, 200, 255), outline=INK)
+    d.rectangle([2, 2, 11, 6], fill=(250, 250, 250, 255)); d.line([(4, 4), (9, 4)], fill=(40, 90, 200, 255))
+    d.rectangle([0, 32, 5, 33], fill=(90, 90, 95, 255))
+sprite("busstop", 14, 34, busstop)
+
+def parked(d):   # a red parked car facing the other way
+    body, dark = (190, 60, 55, 255), (140, 40, 40, 255)
+    d.rectangle([1, 7, 30, 14], fill=body, outline=INK); d.line([(2, 8), (29, 8)], fill=(225, 100, 90, 255))
+    d.polygon([(6, 7), (9, 1), (21, 1), (24, 7)], fill=body, outline=INK)
+    d.polygon([(8, 6), (10, 2), (14, 2), (14, 6)], fill=(170, 215, 245, 255)); d.polygon([(16, 6), (16, 2), (20, 2), (22, 6)], fill=(170, 215, 245, 255))
+    d.ellipse([4, 12, 10, 17], fill=INK); d.ellipse([21, 12, 27, 17], fill=INK)
+    d.rectangle([1, 9, 3, 10], fill=(255, 240, 150, 255)); d.rectangle([29, 9, 30, 10], fill=(230, 60, 50, 255))
+    d.line([(2, 13), (29, 13)], fill=dark)
+sprite("parked_car", 32, 18, parked)
+
+# neon signs: tube letters on a dark backing + a soft glow sprite drawn behind them
+def neon(name, w, h, color, pattern):
+    def fn(d):
+        d.rounded_rectangle([0, 0, w - 1, h - 1], radius=2, fill=(25, 22, 35, 235), outline=(60, 55, 75, 255))
+        for seg in pattern: d.line(seg, fill=rgba(color))
+        for seg in pattern: d.point(seg[0], fill=(255, 255, 255, 255))
+    sprite(name, w, h, fn)
+    g = Image.new("RGBA", (w + 12, h + 12), CLEAR); gd = ImageDraw.Draw(g)
+    for i, a in enumerate((25, 45, 70)):
+        gd.rounded_rectangle([i * 2, i * 2, w + 11 - i * 2, h + 11 - i * 2], radius=6, fill=rgba(color, a))
+    g.save(f"{ST_OUT}/{name}_glow.png")
+
+# "OPEN"-ish pink scribble, blue pizza slice, cyan wave, orange star
+neon("neon_open", 20, 9, (255, 80, 170), [[(2, 2), (2, 6), (5, 6), (5, 2), (2, 2)], [(7, 6), (7, 2), (9, 2), (9, 4), (7, 4)],
+                                           [(13, 2), (11, 2), (11, 6), (13, 6)], [(11, 4), (12, 4)], [(15, 6), (15, 2), (17, 6), (17, 2)]])
+neon("neon_slice", 12, 12, (255, 170, 60), [[(2, 2), (9, 2), (6, 9), (2, 2)], [(4, 4), (4, 4)], [(7, 4), (7, 4)], [(5, 6), (5, 6)]])
+neon("neon_wave", 16, 8, (80, 220, 255), [[(1, 5), (3, 2), (5, 5), (7, 2), (9, 5), (11, 2), (13, 5), (14, 3)]])
+neon("neon_heart", 12, 11, (255, 60, 90), [[(6, 8), (2, 4), (3, 2), (5, 2), (6, 4), (7, 2), (9, 2), (10, 4), (6, 8)]])
+
+# weather + light
+sprite("raindrop", 2, 6, lambda d: (d.line([(1, 0), (0, 5)], fill=(190, 215, 255, 200)), d.point((0, 5), fill=(235, 245, 255, 255))))
+def splash(d):
+    d.point((1, 2), fill=(200, 225, 255, 220)); d.point((5, 2), fill=(200, 225, 255, 220))
+    d.point((2, 1), fill=(200, 225, 255, 200)); d.point((4, 1), fill=(200, 225, 255, 200)); d.point((3, 0), fill=(230, 240, 255, 200))
+    d.line([(0, 3), (6, 3)], fill=(170, 200, 240, 160))
+sprite("splash", 7, 4, splash)
+def lamp_glow(d):
+    for i, a in enumerate((18, 30, 45, 65)):
+        d.ellipse([i * 4, i * 4, 39 - i * 4, 39 - i * 4], fill=(255, 225, 140, a))
+sprite("lamp_glow", 40, 40, lamp_glow)
+def cloud(d):
+    for x, y, r in ((10, 14, 9), (22, 10, 11), (36, 14, 9), (28, 18, 9), (16, 19, 7)):
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(0, 0, 0, 255))
+sprite("cloud_shadow", 48, 28, cloud)
+
+print("street dressing ->", ST_OUT)
