@@ -55,7 +55,7 @@ public class ControllerMenuNav : MonoBehaviour
     static Button TopButton()
     {
         Button best = null;
-        foreach (Button b in FindObjectsByType<Button>(FindObjectsSortMode.None))
+        foreach (Button b in FindObjectsByType<Button>())
         {
             if (!b.isActiveAndEnabled || !b.IsInteractable()) continue;
             if (best == null || b.transform.position.y > best.transform.position.y) best = b;

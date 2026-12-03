@@ -25,7 +25,7 @@ public class StartScreen : MonoBehaviour
 
     void Continue()
     {
-        GameState.Get().data = SaveManager.Load();
+        GameState.Get().LoadFromDisk();   // also clears last shift's tips/memory so the summary is right
         SceneManager.LoadScene(SceneNames.Game);
     }
 

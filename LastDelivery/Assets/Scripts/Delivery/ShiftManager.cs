@@ -49,6 +49,8 @@ public class ShiftManager : MonoBehaviour
         GameState gs = GameState.Get();
         day = StoryData.GetDay(gs.data.currentDay);
         PizzaStack.Clear();
+        gs.shiftTips = 0;        // fresh shift: the summary only counts tonight
+        gs.shiftFragment = "";
 
         cam = Camera.main;
         houses = HouseVisual.All.ToArray();

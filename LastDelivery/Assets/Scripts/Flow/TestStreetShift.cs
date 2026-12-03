@@ -26,8 +26,8 @@ public class TestStreetShift : MonoBehaviour
     void Start()
     {
         GameState.Get();
-        houses = FindObjectsByType<HouseVisual>(FindObjectsSortMode.None);
-        PlayerMovement pm = FindFirstObjectByType<PlayerMovement>();
+        houses = FindObjectsByType<HouseVisual>();
+        PlayerMovement pm = FindAnyObjectByType<PlayerMovement>();
         if (pm != null) player = pm.transform;
 
         Canvas c = UIHelper.MakeCanvas(Color.clear);
