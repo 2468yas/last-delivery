@@ -649,7 +649,6 @@ public class ShiftManager : MonoBehaviour
     {
         canvas = UIHelper.MakeCanvas(day.tint);     // tint = weather overlay for the day
         canvasRect = canvas.GetComponent<RectTransform>();
-        WeatherRain.Create(canvas.transform, day);   // Wednesday rain, neon rain Thursday and Friday
 
         foreach (HouseVisual h in houses)
         {

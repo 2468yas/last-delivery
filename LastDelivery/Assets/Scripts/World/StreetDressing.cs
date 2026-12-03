@@ -8,6 +8,8 @@ using UnityEngine.SceneManagement;
 //   - props in the gaps: fences, benches, hydrants, bushes, flowers, trash cans, signs, a bus stop, manholes
 //   - the neon (from the GDD): neon signs show up from Tuesday, more each day, and buzz and flicker
 //   - weather: cloud shadows from Tuesday, rain from Wednesday (heavier each day), lightning on Friday
+//     Shubh: on Thursday, Friday and the late (tutorial) shift the rain is neon: each drop's color
+//     drifts slowly through green, cyan, blue, purple and pink (StoryData's weather setting)
 //   - lamppost glow on the darker days
 // Art: Resources/Art/Street (made by tools/generate_art_v2.py)
 public class StreetDressing : MonoBehaviour
@@ -30,6 +32,15 @@ public class StreetDressing : MonoBehaviour
 
     // weather
     readonly List<Transform> drops = new List<Transform>();
+    readonly List<SpriteRenderer> dropRenderers = new List<SpriteRenderer>();
+    readonly List<float> dropAlpha = new List<float>();
+    bool neonRain;
+    int rainDay;                      // how stormy the rain is (the late shift rains like Friday)
+
+    [Header("Neon rain (Shubh)")]
+    public float hueSpeed = 0.04f;    // how fast the colors drift (about 25 s from green to pink)
+    public float hueSpread = 0.12f;   // how far apart neighbouring drops are in the drift
+    public float neonSaturation = 0.55f;
     readonly List<Transform> clouds = new List<Transform>();
     readonly List<SpriteRenderer> splashes = new List<SpriteRenderer>();
     readonly List<float> splashTimers = new List<float>();
@@ -58,6 +69,9 @@ public class StreetDressing : MonoBehaviour
     void Start()
     {
         day = Mathf.Clamp(GameState.Get().data.currentDay, 1, 5);
+        DayInfo info = StoryData.Current;
+        neonRain = info.weather == Weather.NeonRain;
+        rainDay = info.isTutorial ? 5 : day;
         cam = Camera.main;
 
         float left = StreetLayout.Left - 8f, right = StreetLayout.Right + 8f;
@@ -135,13 +149,15 @@ public class StreetDressing : MonoBehaviour
                 clouds.Add(c.transform);
             }
 
-        int rain = day == 3 ? 70 : day == 4 ? 150 : day >= 5 ? 230 : 0;
+        int rain = rainDay == 3 ? 70 : rainDay == 4 ? 150 : rainDay >= 5 ? 230 : 0;
         for (int i = 0; i < rain; i++)
         {
             SpriteRenderer d = Place("raindrop", Vector2.zero, 40);
             if (d == null) break;
             d.color = new Color(1f, 1f, 1f, Random.Range(0.35f, 0.8f));
             drops.Add(d.transform);
+            dropRenderers.Add(d);
+            dropAlpha.Add(d.color.a);
             Respawn(d.transform, true);
         }
         for (int i = 0; i < (rain > 0 ? 24 : 0); i++)
@@ -198,10 +214,12 @@ public class StreetDressing : MonoBehaviour
         // rain falls in the camera view; a few drops make a splash where they land
         Vector3 cp = cam.transform.position;
         float halfH = cam.orthographicSize, halfW = halfH * cam.aspect;
-        float speed = 14f + 3f * day, wind = 1.5f + day * 0.6f;
-        foreach (Transform d in drops)
+        float speed = 14f + 3f * rainDay, wind = 1.5f + rainDay * 0.6f;
+        for (int k = 0; k < drops.Count; k++)
         {
+            Transform d = drops[k];
             d.position += new Vector3(-wind, -speed, 0f) * Time.deltaTime;
+            if (neonRain) dropRenderers[k].color = NeonColor((d.position.x - cp.x) / (halfW * 2f) + k * 0.0007f, dropAlpha[k]);
             if (d.position.y < cp.y - halfH - 1f || d.position.x < cp.x - halfW - 2f)
             {
                 if (Random.value < 0.15f) Splash(new Vector2(d.position.x, Random.Range(-2.4f, 2.4f)));
@@ -243,9 +261,19 @@ public class StreetDressing : MonoBehaviour
             if (splashes[i].enabled) continue;
             splashes[i].transform.position = p;
             splashes[i].enabled = true;
+            if (neonRain) splashes[i].color = NeonColor(0.5f, 0.8f);
             splashTimers[i] = 0.15f;
             return;
         }
+    }
+
+    // slow neon drift between green and pink (skips red / orange / yellow), never flashing RGB
+    Color NeonColor(float across, float alpha)
+    {
+        float t = Mathf.PingPong(Time.time * hueSpeed + across * hueSpread, 1f);
+        Color c = Color.HSVToRGB(Mathf.Lerp(0.33f, 0.92f, t), neonSaturation, 1f);
+        c.a = alpha;
+        return c;
     }
 
     // ---------- helpers ----------

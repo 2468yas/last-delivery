@@ -112,7 +112,8 @@ public class HouseVisual : MonoBehaviour
         if (sr == null) return;
         bool already = glowTimer > 0f;
         glowTimer = Mathf.Max(glowTimer, seconds);
-        if (vividSprite != null) sr.sprite = vividSprite;
+        Sprite bright = BrightestSprite();
+        if (bright != null) sr.sprite = bright;
         sr.color = new Color(1f, 0.96f, 0.86f);
         if (!already) { StopAllCoroutines(); StartCoroutine(GlowThenFade()); }
     }
@@ -129,11 +130,20 @@ public class HouseVisual : MonoBehaviour
         {
             glowTimer = 0f; Refresh();
             yield return new WaitForSeconds(0.08f);
-            if (vividSprite != null) sr.sprite = vividSprite;
+            Sprite bright = BrightestSprite();
+            if (bright != null) sr.sprite = bright;
             yield return new WaitForSeconds(0.06f);
         }
         glowTimer = 0f;
         Refresh();
+    }
+
+    // Yasin's vivid3 stage art if it's there, otherwise the old vivid sprite
+    Sprite BrightestSprite()
+    {
+        bool back = normalSprite != null ? normalSprite.name.EndsWith("_back") : labelBelow;
+        Sprite stage = HouseStageArt.Get(houseId, 3, back);
+        return stage != null ? stage : vividSprite;
     }
 
     // shows the delivery spot in the Scene view
