@@ -47,7 +47,7 @@ public class HazardSpawner : MonoBehaviour
 
         player = PlayerMovement.Instance != null ? PlayerMovement.Instance : FindAnyObjectByType<PlayerMovement>();
         if (player != null) stack = player.GetComponent<StackBalance>();
-        Level = Mathf.Clamp(StoryData.GetDay(GameState.Get().data.currentDay).hazardLevel, 1, 5);
+        Level = Mathf.Clamp(StoryData.Current.hazardLevel, 1, 5);
 
         SpawnPuddles(1 + Level * 2);
         carTimer = 3f;   // first car shortly after the shift starts

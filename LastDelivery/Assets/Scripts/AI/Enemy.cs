@@ -96,7 +96,7 @@ public abstract class Enemy : MonoBehaviour
     // ---------------- helpers for the states ----------------
 
     protected PlayerMovement Player => PlayerMovement.Instance;
-    protected bool Paused => Player == null || !Player.enabled;
+    protected bool Paused => Player == null || !Player.enabled || NotebookMenu.IsPaused;
 
     protected Vector2 PlayerFeet => Player != null ? Player.FeetPosition : (Vector2)transform.position;
     protected float DistanceToPlayer => Player != null ? Vector2.Distance(transform.position, PlayerFeet) : float.MaxValue;
