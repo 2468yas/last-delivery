@@ -277,10 +277,27 @@ public class StreetDressing : MonoBehaviour
     }
 
     // ---------- helpers ----------
+    static readonly System.Collections.Generic.Dictionary<string, Sprite> cache = new System.Collections.Generic.Dictionary<string, Sprite>();
+
     static Sprite Load(string name)
     {
+        if (cache.TryGetValue(name, out Sprite cached) && cached != null) return cached;
         Sprite s = Resources.Load<Sprite>(Folder + name);
+        if (s == null)
+        {
+            // backup: if Unity imported the png as a plain texture, build the sprite ourselves
+            // (16 px per unit, crisp pixels, full rect so Tiled ground still works)
+            Texture2D tex = Resources.Load<Texture2D>(Folder + name);
+            if (tex != null)
+            {
+                tex.filterMode = FilterMode.Point;
+                if (name.StartsWith("tile_")) tex.wrapMode = TextureWrapMode.Repeat;
+                s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 16f, 0, SpriteMeshType.FullRect);
+                s.name = name;
+            }
+        }
         if (s == null) Debug.LogWarning("StreetDressing: missing Resources/" + Folder + name);
+        else cache[name] = s;
         return s;
     }
 
