@@ -95,8 +95,8 @@ public class ShiftManager : MonoBehaviour
         PizzaStack.Clear();
         Time.timeScale = 1f;
         gameMinutes = day.startMinutes;
-        gs.shiftTips = 0;        // fresh shift: the summary only counts tonight
-        gs.shiftFragment = "";
+        GameState.Get().shiftTips = 0;        // fresh shift: the summary only counts tonight
+        GameState.Get().shiftFragment = "";
 
         cam = Camera.main;
         houses = HouseVisual.All.ToArray();
