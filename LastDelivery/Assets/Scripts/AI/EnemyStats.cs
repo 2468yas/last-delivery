@@ -89,10 +89,10 @@ public class EnemyStats : ScriptableObject
                 s.tint = Color.white;
                 s.maxHealth = 2;
                 s.drop = EnemyDrop.MemoryShard; s.dropAmount = 1;
-                s.moveSpeed = 0.9f; s.chaseSpeed = 3.1f; s.wanderRadius = 3f;
+                s.moveSpeed = 0.9f; s.chaseSpeed = 3.3f; s.wanderRadius = 3f;
                 s.detectionRange = 5f; s.loseRange = 8.5f; s.attackRange = 0.8f;
                 s.telegraphTime = 0.7f; s.attackCooldown = 4f; s.recoverTime = 2f;
-                s.swayDamage = 0.35f;
+                s.swayDamage = 0.45f;
                 s.grabDuration = 2.2f; s.grabSlow = 14f;
                 s.minHazardLevel = 1; s.baseCount = 1; s.extraPerLevel = 1; s.maxCount = 5; s.respawnSeconds = 25f;
                 break;
@@ -107,7 +107,7 @@ public class EnemyStats : ScriptableObject
                 s.telegraphTime = 1.0f; s.attackCooldown = 2.8f; s.recoverTime = 0f;
                 s.swayDamage = 0.6f;
                 s.projectileSpeed = 5f; s.preferredRange = 5f; s.fleeRange = 2.6f;
-                s.minHazardLevel = 2; s.baseCount = 1; s.extraPerLevel = 1; s.maxCount = 3; s.respawnSeconds = 35f;
+                s.minHazardLevel = 2; s.baseCount = 1; s.extraPerLevel = 1; s.maxCount = 4; s.respawnSeconds = 35f;
                 break;
 
             case EnemyKind.Doorkeeper:

@@ -4,7 +4,7 @@ using UnityEngine;
 // Plays sound effects and music from Assets/Resources/Audio by file name.
 // No setup needed: the first call creates it, and it survives scene changes.
 //   AudioManager.Play("knock");
-//   AudioManager.PlayMusic("music_calm");
+//   AudioManager.PlayMusic("music_monday");   (music: tools/generate_music.py)
 public class AudioManager : MonoBehaviour
 {
     static AudioManager instance;

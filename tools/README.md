@@ -39,3 +39,14 @@ python tools/generate_art_v2.py
   - faded: greying out, cracks, then a missing roof chunk and a boarded window, then the house dissolving at the edges at -3
 - `PixelArtImporter` (Editor) gives anything in `Resources/Art` the art bible import settings automatically.
 - Run this after `generate_sprites.py` if you run both, since it overwrites the same street files.
+
+## Round 3 (after the Demo II playtests, Yasin)
+
+```
+pip install numpy scipy        # plus ffmpeg on your PATH (brew install ffmpeg) for the .ogg files
+python tools/generate_music.py # -> Resources/Audio/music_*.ogg (title, monday..friday, shop, late)
+python tools/generate_art_v2.py
+```
+
+- **Music:** one theme that falls apart over the week (warm lo-fi Monday -> minor and rainy midweek -> neon synthwave storm Friday), plus a title music box, a bossa shop track and the tutorial's rainy night. Replaces the old `music_calm` / `music_uneasy` loops.
+- **Houses:** every house is its own building now (Nate's ranch + garage, June's cottage, Dana's modern box, the Parks' two-story, Theo's townhouse, Kessler's colonial, Rourke's brick rental, and her own dark little house) with a house number by the door.

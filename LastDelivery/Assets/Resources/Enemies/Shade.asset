@@ -19,7 +19,7 @@ MonoBehaviour:
   drop: 1
   dropAmount: 1
   moveSpeed: 0.9
-  chaseSpeed: 3.1
+  chaseSpeed: 3.3
   wanderRadius: 3
   detectionRange: 5
   loseRange: 8.5
@@ -27,7 +27,7 @@ MonoBehaviour:
   telegraphTime: 0.7
   attackCooldown: 4
   recoverTime: 2
-  swayDamage: 0.35
+  swayDamage: 0.45
   knockback: 0
   stunTime: 0
   grabDuration: 2.2

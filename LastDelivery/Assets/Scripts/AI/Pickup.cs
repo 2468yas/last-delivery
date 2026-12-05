@@ -7,6 +7,7 @@ using UnityEngine;
 public class Pickup : MonoBehaviour
 {
     const float CollectRadius = 0.8f;
+    const float MagnetRadius = 2.2f;     // round 3: pick-ups slide over to her so they're hard to miss
     const float Lifetime = 25f;
 
     EnemyDrop kind;
@@ -35,6 +36,9 @@ public class Pickup : MonoBehaviour
         if (player == null || !player.enabled) return;
 
         age += Time.deltaTime;
+        float dist = Vector2.Distance(player.FeetPosition, basePosition);
+        if (dist < MagnetRadius && age > 0.4f)
+            basePosition = Vector3.MoveTowards(basePosition, player.FeetPosition, (MagnetRadius - dist + 1.5f) * 3f * Time.deltaTime);
         transform.position = basePosition + new Vector3(0f, 0.12f * Mathf.Sin(age * 4f), 0f);   // bob
         if (age > Lifetime - 4f) sr.enabled = Mathf.Repeat(age * 6f, 1f) > 0.3f;              // blink before vanishing
         if (age > Lifetime) { Destroy(gameObject); return; }
@@ -49,6 +53,7 @@ public class Pickup : MonoBehaviour
         {
             gs.AddTips(amount);
             FloatingText.Spawn("+$" + amount, transform.position + Vector3.up, new Color(1f, 0.85f, 0.3f));
+            Toast.Show("+$" + amount + " tips");
             AudioManager.Play("coin");
         }
         else if (kind == EnemyDrop.MemoryShard)
@@ -58,7 +63,11 @@ public class Pickup : MonoBehaviour
             {
                 gs.ChangeHouseScore(house.houseId, amount);
                 FloatingText.Spawn("A memory returns: " + house.displayName, transform.position + Vector3.up, new Color(1f, 0.8f, 0.5f));
+                house.FlashVivid(2f);
+                string extra = Upgrades.ShardTips > 0 ? "  (+$" + Upgrades.ShardTips + " good karma)" : "";
+                Toast.Show("Memory shard: " + house.displayName + " gets a little brighter" + extra);
             }
+            if (Upgrades.ShardTips > 0) gs.AddTips(Upgrades.ShardTips);
             AudioManager.Play("shard");
         }
         Destroy(gameObject);

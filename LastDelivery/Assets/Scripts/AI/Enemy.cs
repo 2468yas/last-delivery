@@ -214,5 +214,8 @@ public abstract class Enemy : MonoBehaviour
     {
         if (Stats.drop == EnemyDrop.None) return;
         Pickup.Spawn(Stats.drop, Stats.dropAmount, transform.position);
+        Toast.Show(Stats.drop == EnemyDrop.MemoryShard
+            ? "It left a memory shard behind. Grab it to brighten a faded house!"
+            : "It dropped $" + Stats.dropAmount + " in tips. Grab it!");
     }
 }

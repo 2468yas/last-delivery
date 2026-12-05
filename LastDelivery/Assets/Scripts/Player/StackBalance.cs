@@ -23,10 +23,10 @@ public class StackBalance : MonoBehaviour
     [Header("Sway feel (tested in a quick sim, tweak while playing)")]
     public float handStrength = 6f;        // pull back to the middle
     public float handLimit = 0.45f;        // hands can't pull harder than this much lean
-    public float gravity = 4.7f;           // the further it leans, the harder it wants to fall (was 4.2)
+    public float gravity = 5.2f;           // the further it leans, the harder it wants to fall (4.2 -> 4.7 -> 5.2, Demo II testers still said too easy)
     public float damping = 1.3f;           // (was 1.4)
-    public float accelEffect = 0.2f;       // how much speeding up / braking tips it (was 0.16)
-    public float walkJitter = 0.5f;        // random wobble while walking, grows each day (was 0.35)
+    public float accelEffect = 0.23f;      // how much speeding up / braking tips it (was 0.16, then 0.2)
+    public float walkJitter = 0.6f;        // random wobble while walking, grows each day (was 0.35, then 0.5)
     public float steadyStrength = 1.6f;    // hands x this while steadying
     public float perDayWobble = 0.3f;      // extra wobble per hazard level (was 0.25)
 
@@ -90,7 +90,7 @@ public class StackBalance : MonoBehaviour
         int level = StoryData.Current.hazardLevel;
         dayFactor = 1f + perDayWobble * (level - 1);                   // Monday 1x ... storm 2.2x wobble
         bagFactor = d.ownedUpgrades.Contains("better_bag") ? 0.75f : 1f;
-        holderFactor = d.ownedUpgrades.Contains("box_holder") ? 1.25f : 1f;
+        holderFactor = d.ownedUpgrades.Contains("box_holder") ? 1.3f : 1f;
     }
 
     // other scripts shove the stack with this (positive = to the right)

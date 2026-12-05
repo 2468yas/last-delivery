@@ -88,7 +88,7 @@ public class StartScreen : MonoBehaviour
         settings = NotebookMenu.CreateForMainMenu();
         settings.onClosed = () => UIHelper.Select(settingsButton);
 
-        AudioManager.PlayMusic("music_calm");
+        AudioManager.PlayMusic("music_title");
     }
 
     Button ChalkButton(Transform root, string label, float y, UnityEngine.Events.UnityAction onClick)

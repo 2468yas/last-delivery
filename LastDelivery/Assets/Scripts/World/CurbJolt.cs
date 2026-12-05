@@ -6,7 +6,7 @@ using UnityEngine;
 public class CurbJolt : MonoBehaviour
 {
     [Header("Jolt (tune here)")]
-    public float jolt = 0.4f;               // shove at full carrying speed
+    public float jolt = 0.55f;              // shove at full carrying speed (was 0.4, testers ignored the crosswalks)
     public float minSpeed = 0.8f;           // slower than this: she steps carefully, no jolt
 
     PlayerMovement movement;
@@ -36,7 +36,7 @@ public class CurbJolt : MonoBehaviour
         float speed = movement.Velocity.magnitude;
         if (speed < minSpeed) return;
 
-        float strength = jolt * Mathf.Clamp01(speed / Mathf.Max(0.01f, movement.carryingSpeed));
+        float strength = jolt * Upgrades.CurbJoltMultiplier * Mathf.Clamp01(speed / Mathf.Max(0.01f, movement.carryingSpeed));
         float dir = Mathf.Abs(movement.Velocity.x) > 0.3f ? -Mathf.Sign(movement.Velocity.x) : (Random.value < 0.5f ? -1f : 1f);
         stack.Push(dir * strength);
         movement.RumbleFor(0.3f, 0.2f, 0.12f);

@@ -1,4 +1,4 @@
-# Yasin's art pass (v2) for Last Delivery.
+# Yasin's art pass for Last Delivery (v2, houses redone in round 3).
 # Redraws the Bellrum sprites with more detail and adds 7 memory stages per house:
 #   faded3, faded2, faded1, normal, vivid1, vivid2, vivid3   (house score -3 ... +3)
 # Outputs (same names/sizes as generate_sprites.py, so nothing in the scenes has to move):
@@ -35,17 +35,33 @@ STAGES = [("faded3", -3), ("faded2", -2), ("faded1", -1), ("normal", 0), ("vivid
 LEGACY = {"faded": -2, "normal": 0, "vivid": 2}
 
 # ---------------- houses (64x56) ----------------
+# Round 3: testers said the houses looked like the same house recolored (they were), so every
+# house now has its own building that says something about who lives there:
+#   Nate     ranch house with a garage, hoop over the garage door
+#   June     grandma's cottage: steep roof, round attic window, porch + rocking chair, veggie garden
+#   Dana     boxy modern place, big window, her red scooter
+#   Parks    big two-story family house, kids' bikes, chalk drawings on the path
+#   Theo     narrow brick townhouse, posters in every window, balcony with lights
+#   Kessler  strict little colonial: columns, picket fence, gnome, NO SOLICITING
+#   Rourke   flat-roof brick rental with an AC unit and a FOR RENT sign
+#   home     her own place: small, plain, dark windows, cactus, porch light always off
+# Every house also gets its number on a plaque by the door. The door stays in the middle
+# (x 28-36) so the scene's door positions don't move.
 W, H = 64, 56
 HOUSES = {
-    "nate_1_elm":      dict(wall=(240, 200, 90),  roof=(170, 60, 50),  prop="hoop"),
-    "june_14_elm":     dict(wall=(80, 205, 195),  roof=(40, 40, 150),  prop="garden"),
-    "dana_7_elm":      dict(wall=(250, 160, 110), roof=(110, 60, 120), prop="scooter"),
-    "parks_22_elm":    dict(wall=(150, 210, 110), roof=(160, 70, 60),  prop="bikes"),
-    "theo_5_willow":   dict(wall=(240, 140, 190), roof=(60, 50, 110),  prop="posters"),
-    "kessler_9_river": dict(wall=(150, 165, 230), roof=(70, 60, 70),   prop="nosolicit"),
-    "rourke_3_river":  dict(wall=(210, 190, 160), roof=(120, 80, 60),  prop="forrent"),
-    "home_12_mill":    dict(wall=(190, 180, 220), roof=(80, 70, 100),  prop="cactus"),
+    "nate_1_elm":      dict(num="1",  wall=(240, 200, 90),  roof=(170, 60, 50),  trim=(250, 246, 236), prop="hoop"),
+    "june_14_elm":     dict(num="14", wall=(80, 205, 195),  roof=(40, 40, 150),  trim=(252, 242, 222), prop="garden"),
+    "dana_7_elm":      dict(num="7",  wall=(250, 160, 110), roof=(110, 60, 120), trim=(64, 52, 66),   prop="scooter"),
+    "parks_22_elm":    dict(num="22", wall=(150, 210, 110), roof=(160, 70, 60),  trim=(250, 250, 240), prop="bikes"),
+    "theo_5_willow":   dict(num="5",  wall=(240, 140, 190), roof=(60, 50, 110),  trim=(250, 232, 242), prop="posters"),
+    "kessler_9_river": dict(num="9",  wall=(150, 165, 230), roof=(70, 60, 70),   trim=(252, 252, 252), prop="nosolicit"),
+    "rourke_3_river":  dict(num="3",  wall=(210, 190, 160), roof=(120, 80, 60),  trim=(232, 222, 202), prop="forrent"),
+    "home_12_mill":    dict(num="12", wall=(190, 180, 220), roof=(80, 70, 100),  trim=(232, 226, 242), prop="cactus"),
 }
+
+DIGITS = {"0": ["111", "101", "101", "101", "111"], "1": ["01", "11", "01", "01", "01"], "2": ["111", "001", "111", "100", "111"],
+          "3": ["111", "001", "011", "001", "111"], "4": ["101", "101", "111", "001", "001"], "5": ["111", "100", "111", "001", "111"],
+          "7": ["111", "001", "010", "010", "010"], "9": ["111", "101", "111", "001", "111"]}
 
 def stage_color(c, s):
     """vivid stages get more saturated and brighter, faded stages drift to grey"""
@@ -53,109 +69,387 @@ def stage_color(c, s):
     if s < 0: return mix(c, GREY, [0, 0.3, 0.55, 0.8][-s])
     return c
 
+class Painter:
+    """small helpers shared by every house; everything goes through the memory stage colors"""
+    def __init__(self, img, s, rnd):
+        self.img, self.d, self.s, self.rnd = img, ImageDraw.Draw(img), s, rnd
+        self.windows = []
+        self.plaques = []
+
+    def C(self, c): return rgba(stage_color(c, self.s))
+
+    def texture(self, box, kind, color):
+        d, x0, y0, x1, y1 = self.d, *box
+        d.rectangle(box, fill=self.C(color), outline=INK)
+        dark, light = self.C(darker(color, 0.88)), self.C(lighter(color, 1.06))
+        if kind == "lap":                        # horizontal siding boards with a lit top edge
+            for y in range(y0 + 3, y1, 3):
+                d.line([(x0 + 1, y), (x1 - 1, y)], fill=dark)
+                d.line([(x0 + 1, y + 1), (x1 - 1, y + 1)], fill=light)
+        elif kind == "shingle":                  # scalloped cottage shingles
+            for row, y in enumerate(range(y0 + 3, y1, 3)):
+                for x in range(x0 + 1 + (row % 2) * 2, x1 - 1, 4):
+                    d.point((x, y), fill=dark); d.point((x + 1, y + 1), fill=dark); d.point((x + 2, y), fill=dark)
+        elif kind == "brick":
+            for row, y in enumerate(range(y0 + 2, y1, 3)):
+                d.line([(x0 + 1, y), (x1 - 1, y)], fill=self.C(darker(color, 0.75)))
+                for x in range(x0 + 1 + (row % 2) * 3, x1, 6):
+                    d.line([(x, y - 2), (x, y - 1)], fill=self.C(darker(color, 0.75)))
+                for _ in range((x1 - x0) // 10):  # a few lighter and darker bricks so it isn't flat
+                    bx = self.rnd.randint(x0 + 1, x1 - 4)
+                    d.line([(bx, y - 2), (bx + 3, y - 2)], fill=light if self.rnd.random() < 0.5 else dark)
+        elif kind == "board":                    # board and batten
+            for x in range(x0 + 4, x1, 5):
+                d.line([(x, y0 + 1), (x, y1 - 1)], fill=dark)
+        elif kind == "stucco":
+            for _ in range((x1 - x0) * (y1 - y0) // 9):
+                d.point((self.rnd.randint(x0 + 1, x1 - 1), self.rnd.randint(y0 + 1, y1 - 1)), fill=dark if self.rnd.random() < 0.6 else light)
+
+    def gable(self, x0, x1, ytop, ybot, color, peak_w=0):
+        """roof: from a peak (or a flat top peak_w wide) down to the eave"""
+        d, mid = self.d, (x0 + x1) / 2
+        top_l, top_r = mid - peak_w / 2, mid + peak_w / 2
+        d.polygon([(x0, ybot), (top_l, ytop), (top_r, ytop), (x1, ybot)], fill=self.C(color), outline=INK)
+        for y in range(ytop + 3, ybot, 3):        # shingle rows
+            f = (y - ytop) / max(1, ybot - ytop)
+            l = int(top_l + (x0 - top_l) * f) + 2; r = int(top_r + (x1 - top_r) * f) - 2
+            d.line([(l, y), (r, y)], fill=self.C(darker(color, 0.8)))
+            for x in range(l + (y % 2) * 2, r, 4): d.point((x, y - 1), fill=self.C(darker(color, 0.9)))
+        d.line([(top_l + 1, ytop + 1), (top_r - 1, ytop + 1)], fill=self.C(lighter(color, 1.3)))
+        d.line([(x0 + 1, ybot), (x1 - 1, ybot)], fill=self.C(darker(color, 0.6)))      # eave shadow
+        self.roof = (x0, ytop, x1, ybot)
+
+    def window(self, x0, y0, x1, y1, trim, kind="cross", shutters=None, box=True, curtains=(220, 70, 100), dark=False):
+        d, s = self.d, self.s
+        self.windows.append((x0, y0, x1, y1))
+        if shutters is not None:
+            d.rectangle([x0 - 3, y0, x0 - 1, y1], fill=self.C(shutters), outline=INK)
+            d.rectangle([x1 + 1, y0, x1 + 3, y1], fill=self.C(shutters), outline=INK)
+            for y in range(y0 + 2, y1, 2):
+                d.point((x0 - 2, y), fill=self.C(darker(shutters, 0.7))); d.point((x1 + 2, y), fill=self.C(darker(shutters, 0.7)))
+        lit = s >= 1 and not dark
+        glass = (255, 214, 120) if lit else (60, 64, 80) if dark else (176, 212, 238)
+        if s == 3 and lit: glass = (255, 228, 150)
+        if kind == "round":
+            d.ellipse([x0, y0, x1, y1], fill=self.C(trim), outline=INK)
+            d.ellipse([x0 + 1, y0 + 1, x1 - 1, y1 - 1], fill=rgba(glass) if s >= 0 else self.C(glass))
+            d.line([((x0 + x1) // 2, y0 + 1), ((x0 + x1) // 2, y1 - 1)], fill=self.C(trim))
+            return
+        d.rectangle([x0, y0, x1, y1], fill=self.C(trim), outline=INK)
+        d.rectangle([x0 + 1, y0 + 1, x1 - 1, y1 - 1], fill=rgba(glass) if s >= 0 else self.C(glass))
+        mx, my = (x0 + x1) // 2, (y0 + y1) // 2
+        if kind == "cross":
+            d.line([(mx, y0 + 1), (mx, y1 - 1)], fill=self.C(trim)); d.line([(x0 + 1, my), (x1 - 1, my)], fill=self.C(trim))
+        elif kind == "tall":
+            d.line([(x0 + 1, my), (x1 - 1, my)], fill=self.C(trim))
+        elif kind == "grid":
+            for x in range(x0 + 3, x1 - 1, 3): d.line([(x, y0 + 1), (x, y1 - 1)], fill=self.C(trim))
+            d.line([(x0 + 1, my), (x1 - 1, my)], fill=self.C(trim))
+        if s >= 0 and not dark: d.point((x0 + 2, y0 + 2), fill=(255, 255, 255, 255))      # glint
+        if lit and curtains:                         # curtains open when the memory is warm
+            d.rectangle([x0 + 1, y0 + 1, x0 + 2, y1 - 1], fill=rgba(curtains))
+            d.rectangle([x1 - 2, y0 + 1, x1 - 1, y1 - 1], fill=rgba(curtains))
+        if lit and s >= 2:                           # someone's home: a little silhouette in one window
+            if self.rnd.random() < 0.35:
+                d.rectangle([mx - 1, y1 - 4, mx + 1, y1 - 1], fill=rgba((150, 90, 70)))
+                d.point((mx, y1 - 5), fill=rgba((150, 90, 70)))
+        if box and s >= 2:                            # flower box
+            d.rectangle([x0, y1 + 1, x1, y1 + 3], fill=self.C((150, 90, 50)), outline=INK)
+            for fx in range(x0 + 1, x1, 2):
+                d.point((fx, y1 + (1 if fx % 4 else 0)), fill=[(255, 90, 160, 255), (255, 220, 60, 255), (255, 255, 255, 255)][fx % 3])
+
+    def door(self, x0, y0, x1, y1, color, trim, kind="panel", glass=False):
+        d = self.d
+        d.rectangle([x0 - 2, y0 - 2, x1 + 2, y1], fill=self.C(trim), outline=INK)
+        d.rectangle([x0, y0, x1, y1], fill=self.C(color), outline=INK)
+        if kind == "panel":
+            d.rectangle([x0 + 1, y0 + 2, x1 - 1, y0 + 7], fill=self.C(darker(color, 0.8)))
+            d.rectangle([x0 + 1, y0 + 10, x1 - 1, y1 - 2], fill=self.C(darker(color, 0.8)))
+        elif kind == "modern":
+            d.line([(x0 + 2, y0 + 2), (x0 + 2, y1 - 2)], fill=self.C(lighter(color, 1.3)))
+        if glass:
+            g = (255, 214, 120) if self.s >= 1 else (176, 212, 238)
+            d.rectangle([x0 + 2, y0 + 2, x1 - 2, y0 + 6], fill=self.C(g))
+        d.point((x1 - 1, (y0 + y1) // 2 + 1), fill=(240, 210, 90, 255))     # knob
+        d.rectangle([x0 - 4, y1 - 1, x1 + 4, y1], fill=self.C((168, 168, 172)))   # step
+        self.door_box = (x0, y0, x1, y1)
+
+    def plaque(self, x, y, num, bg=(250, 248, 240), fg=(40, 34, 40)):
+        self.plaques.append((x, y, num, bg, fg))   # drawn after everything else so nothing covers the number
+
+    def draw_plaques(self):
+        for x, y, num, bg, fg in self.plaques: self._plaque(x, y, num, bg, fg)
+
+    def _plaque(self, x, y, num, bg, fg):
+        w = sum(len(DIGITS[c][0]) + 1 for c in num) + 1
+        self.d.rectangle([x, y, x + w, y + 6], fill=self.C(bg), outline=INK)
+        cx = x + 1
+        for c in num:
+            for ry, row in enumerate(DIGITS[c]):
+                for rx, bit in enumerate(row):
+                    if bit == "1": self.d.point((cx + rx, y + 1 + ry), fill=self.C(fg))
+            cx += len(DIGITS[c][0]) + 1
+
+    def lamp(self, x, y, always_off=False):
+        on = self.s >= 1 and not always_off
+        self.d.rectangle([x, y, x + 1, y + 3], fill=(255, 232, 140, 255) if on else self.C((84, 84, 88)), outline=INK)
+        if on and self.s >= 2:
+            for px, py in ((x + 2, y - 1), (x - 1, y - 1), (x + 2, y + 4), (x - 1, y + 4)):
+                self.d.point((px, py), fill=(255, 240, 170, 170))
+
+    def foundation(self, x0, x1, y=53):
+        self.d.rectangle([x0, y, x1, 55], fill=self.C((124, 114, 108)), outline=INK)
+        self.d.line([(x0 + 1, y + 1), (x1 - 1, y + 1)], fill=self.C((150, 140, 132)))
+
+# ---------- the eight houses ----------
+def house_nate(p, I, back):
+    d = p.d
+    p.gable(1, 62, 9, 20, I["roof"], peak_w=30)                  # low hip roof
+    p.texture((3, 20, 60, 54), "lap", I["wall"])
+    p.foundation(3, 60)
+    # garage on the left with a panel door; the hoop hangs over it
+    d.rectangle([5, 31, 24, 54], fill=p.C(I["trim"]), outline=INK)
+    d.rectangle([7, 33, 22, 54], fill=p.C((205, 205, 200)), outline=INK)
+    for y in range(36, 54, 4): d.line([(8, y), (21, y)], fill=p.C((165, 165, 160)))
+    if not back:
+        d.rectangle([7, 53, 22, 55], fill=p.C((150, 150, 150)))                       # driveway edge
+        p.door(28, 36, 36, 54, (120, 64, 36), I["trim"], "panel")
+        p.plaque(38, 31, I["num"])
+        p.lamp(25, 37)
+    else:
+        p.door(29, 39, 35, 54, (120, 64, 36), I["trim"], "plain", glass=True)
+    p.window(42, 26, 56, 38, I["trim"], "cross", shutters=darker(I["roof"], 0.9))
+    p.eave = 21
+    # hoop over the garage
+    d.rectangle([10, 22, 20, 28], fill=p.C((250, 250, 250)), outline=INK)
+    d.rectangle([13, 24, 17, 27], outline=p.C((220, 60, 40)))
+    d.line([(12, 29), (18, 29)], fill=p.C((250, 120, 30)), width=2)
+    d.line([(13, 30), (14, 33)], fill=p.C((235, 235, 235))); d.line([(17, 30), (16, 33)], fill=p.C((235, 235, 235)))
+    d.ellipse([40, 49, 45, 54], fill=p.C((240, 120, 30)), outline=INK)         # ball on the lawn
+    d.line([(40, 51), (45, 51)], fill=INK)
+
+def house_june(p, I, back):
+    d = p.d
+    # stone chimney
+    d.rectangle([44, 2, 50, 14], fill=p.C((150, 140, 135)), outline=INK)
+    for y in (5, 8, 11): d.line([(45, y), (49, y)], fill=p.C((115, 108, 104)))
+    if p.s >= 1:   # smoke = someone's cooking
+        for i, (sx, sy) in enumerate(((47, 0), (49, -2))): d.point((sx, sy + 1), fill=(230, 230, 235, 200))
+    p.gable(4, 59, 2, 24, I["roof"])                         # steep cottage roof
+    p.window(28, 9, 35, 16, I["trim"], "round", box=False)   # attic window
+    p.texture((6, 24, 57, 54), "shingle", I["wall"])
+    p.foundation(6, 57)
+    p.eave = 25
+    # porch roof + posts across the front
+    d.rectangle([4, 30, 59, 32], fill=p.C(darker(I["roof"], 1.15)), outline=INK)
+    for x in (6, 26, 38, 56): d.rectangle([x, 33, x + 1, 52], fill=p.C(I["trim"]))
+    d.line([(6, 45), (57, 45)], fill=p.C(I["trim"]))                                  # porch railing
+    for x in range(8, 56, 3):
+        if not 26 <= x <= 39: d.line([(x, 45), (x, 52)], fill=p.C(I["trim"]))
+    if not back:
+        p.door(29, 36, 35, 53, (160, 60, 60), I["trim"], "panel", glass=True)
+        p.plaque(37, 34, I["num"])
+        # rocking chair on the porch
+        d.line([(47, 40), (47, 50)], fill=p.C((120, 80, 50))); d.line([(47, 46), (52, 46)], fill=p.C((120, 80, 50)))
+        d.line([(52, 46), (52, 50)], fill=p.C((120, 80, 50))); d.arc([45, 49, 54, 53], 0, 180, fill=p.C((120, 80, 50)))
+    else:
+        p.door(30, 38, 34, 53, (160, 60, 60), I["trim"], "plain")
+    p.window(10, 35, 21, 44, I["trim"], "cross", box=True, curtains=(240, 150, 170))
+    if back: p.window(44, 35, 54, 44, I["trim"], "cross", box=True, curtains=(240, 150, 170))
+
+def house_dana(p, I, back):
+    d = p.d
+    # boxy modern place: flat roof slab + a slanted clerestory section
+    d.polygon([(30, 4), (60, 10), (60, 14), (30, 14)], fill=p.C(I["roof"]), outline=INK)
+    d.rectangle([3, 12, 61, 15], fill=p.C(darker(I["roof"], 0.85)), outline=INK)
+    p.roof = (3, 4, 61, 15)
+    p.texture((5, 15, 59, 54), "stucco", I["wall"])
+    d.rectangle([5, 15, 24, 54], fill=p.C(darker(I["wall"], 0.85)), outline=INK)    # darker wood-clad block
+    for x in range(8, 24, 3): d.line([(x, 16), (x, 53)], fill=p.C(darker(I["wall"], 0.75)))
+    p.foundation(5, 59)
+    p.eave = 16
+    p.window(38, 19, 56, 33, (40, 36, 44), "tall", box=False, curtains=(250, 200, 80))   # big window
+    p.window(9, 20, 20, 27, (40, 36, 44), "single", box=False, curtains=None)
+    if not back:
+        p.door(28, 35, 36, 54, (50, 44, 52), I["trim"], "modern")
+        p.plaque(38, 37, I["num"], bg=(40, 36, 44), fg=(250, 210, 120))
+        p.lamp(25, 36)
+    else:
+        p.door(29, 38, 35, 54, (50, 44, 52), I["trim"], "modern")
+    # planter
+    d.rectangle([40, 47, 55, 53], fill=p.C((70, 70, 76)), outline=INK)
+    for x in range(42, 54, 3): d.line([(x, 46), (x + 1, 43)], fill=p.C((70, 150, 80)))
+
+def house_parks(p, I, back):
+    d = p.d
+    p.gable(2, 61, 1, 13, I["roof"], peak_w=22)
+    p.texture((4, 13, 59, 54), "board", I["wall"])
+    d.line([(5, 32), (58, 32)], fill=p.C(I["trim"]))           # floor line between stories
+    p.foundation(4, 59)
+    p.eave = 14
+    for x in (8, 26, 44):                                       # upstairs: three windows, one with a drawing taped up
+        p.window(x, 17, x + 10, 27, I["trim"], "cross", box=False, curtains=(120, 180, 255))
+    d.rectangle([28, 19, 31, 22], fill=p.C((255, 255, 255))); d.point((29, 20), fill=p.C((230, 60, 60)))
+    p.window(8, 36, 20, 46, I["trim"], "cross", shutters=darker(I["roof"], 0.9))
+    p.window(44, 36, 56, 46, I["trim"], "cross", shutters=darker(I["roof"], 0.9))
+    if not back:
+        p.door(28, 37, 36, 54, (60, 110, 170), I["trim"], "panel", glass=True)
+        p.plaque(27, 28, I["num"])
+        p.lamp(25, 38)
+        # chalk drawings on the path (sun + hopscotch)
+        for c, (x, y) in zip([(255, 230, 90), (255, 140, 200), (140, 220, 255)], ((22, 55), (38, 55), (41, 55))):
+            d.point((x, y), fill=p.C(c))
+    else:
+        p.door(29, 39, 35, 54, (60, 110, 170), I["trim"], "plain")
+
+def house_theo(p, I, back):
+    d = p.d
+    # narrow brick townhouse
+    d.rectangle([9, 2, 54, 7], fill=p.C(I["roof"]), outline=INK)                      # cornice
+    for x in range(11, 53, 3): d.point((x, 6), fill=p.C(lighter(I["roof"], 1.4)))
+    p.roof = (9, 2, 54, 7)
+    p.texture((10, 7, 53, 54), "brick", I["wall"])
+    p.foundation(10, 53)
+    p.eave = 8
+    p.window(14, 11, 23, 22, I["trim"], "tall", box=False, curtains=(140, 60, 200))
+    p.window(40, 11, 49, 22, I["trim"], "tall", box=False, curtains=(140, 60, 200))
+    p.window(27, 11, 36, 22, I["trim"], "tall", box=False, curtains=(140, 60, 200))
+    # balcony with railing (string lights when vivid)
+    d.rectangle([12, 25, 51, 26], fill=p.C((50, 50, 56)), outline=INK)
+    for x in range(13, 51, 2): d.line([(x, 27), (x, 30)], fill=p.C((50, 50, 56)))
+    d.line([(12, 30), (51, 30)], fill=p.C((50, 50, 56)))
+    if p.s >= 1:
+        for x in range(13, 51, 3): d.point((x, 24 + (x // 3) % 2), fill=[(255, 220, 120, 255), (255, 120, 200, 255), (130, 220, 255, 255)][x % 3])
+    p.window(14, 34, 23, 45, I["trim"], "tall", box=True, curtains=(140, 60, 200))
+    p.window(40, 34, 49, 45, I["trim"], "tall", box=True, curtains=(140, 60, 200))
+    if not back:
+        # stoop: three steps up to the door
+        p.door(28, 35, 36, 50, (40, 40, 60), I["trim"], "panel", glass=True)
+        for i, y in enumerate((51, 53, 55)): d.rectangle([26 - i, y - 1, 38 + i, y], fill=p.C((170, 165, 160)), outline=INK)
+        p.plaque(38, 32, I["num"], bg=(40, 40, 60), fg=(255, 220, 120))
+    else:
+        p.door(29, 38, 35, 54, (40, 40, 60), I["trim"], "plain")
+
+def house_kessler(p, I, back):
+    d = p.d
+    p.gable(3, 60, 4, 18, I["roof"])
+    # neat little pediment over the door with two columns
+    p.texture((5, 18, 58, 54), "lap", I["wall"])
+    p.foundation(5, 58)
+    p.eave = 19
+    if not back:
+        d.polygon([(24, 31), (32, 25), (40, 31)], fill=p.C(I["trim"]), outline=INK)
+        for x in (24, 39): d.rectangle([x, 32, x + 1, 53], fill=p.C(I["trim"]), outline=INK)
+        p.door(28, 35, 36, 54, (30, 70, 50), I["trim"], "panel")
+        p.plaque(30, 27, I["num"], bg=(30, 70, 50), fg=(240, 220, 120))
+    else:
+        p.door(29, 38, 35, 54, (30, 70, 50), I["trim"], "plain")
+    # perfectly symmetrical windows with lace (white curtains)
+    for x in (9, 44):
+        p.window(x, 23, x + 10, 34, I["trim"], "grid", shutters=(40, 60, 90), box=False, curtains=(250, 250, 250))
+    # trimmed hedges + picket fence along the front
+    for x in (6, 45):
+        d.rounded_rectangle([x, 42, x + 13, 52], 3, fill=p.C((50, 120, 60)), outline=INK)
+        d.point((x + 4, 45), fill=p.C((80, 160, 90))); d.point((x + 9, 47), fill=p.C((80, 160, 90)))
+    for x in range(4, 60, 3):
+        if 22 <= x <= 41: continue
+        d.line([(x, 49), (x, 55)], fill=p.C((250, 250, 250))); d.point((x, 48), fill=p.C((250, 250, 250)))
+    d.line([(4, 52), (60, 52)], fill=p.C((235, 235, 235)))
+    # the gnome
+    d.polygon([(20, 50), (22, 46), (24, 50)], fill=p.C((220, 40, 40)), outline=INK)
+    d.rectangle([21, 50, 23, 54], fill=p.C((60, 100, 200)))
+    d.point((22, 50), fill=p.C((250, 220, 190)))
+
+def house_rourke(p, I, back):
+    d = p.d
+    # flat-roof brick rental: parapet, AC unit, rusty downspout
+    d.rectangle([3, 8, 60, 12], fill=p.C(darker(I["roof"], 0.9)), outline=INK)
+    d.rectangle([48, 3, 57, 8], fill=p.C((170, 175, 180)), outline=INK)            # rooftop AC
+    for x in range(50, 56, 2): d.line([(x, 4), (x, 7)], fill=p.C((120, 124, 130)))
+    p.roof = (3, 3, 60, 12)
+    p.texture((4, 12, 59, 54), "brick", mix(I["wall"], (190, 110, 80), 0.6))
+    p.foundation(4, 59)
+    p.eave = 13
+    d.line([(58, 12), (58, 53)], fill=p.C((120, 90, 70)), width=2)                  # downspout
+    for x in (8, 42):                                                              # one window has a broken blind
+        p.window(x, 16, x + 13, 27, (200, 196, 186), "single", box=False, curtains=None)
+        d.line([(x + 1, 18), (x + 12, 18)], fill=p.C((230, 225, 210))); d.line([(x + 1, 20), (x + 9, 21)], fill=p.C((230, 225, 210)))
+    p.window(8, 33, 21, 43, (200, 196, 186), "single", box=False, curtains=None)
+    # wall AC unit dripping
+    d.rectangle([44, 33, 54, 39], fill=p.C((190, 192, 196)), outline=INK)
+    for x in range(45, 54, 2): d.point((x, 35), fill=p.C((120, 124, 130)))
+    d.point((49, 41), fill=p.C((120, 160, 220)))
+    if not back:
+        p.door(28, 36, 36, 54, (90, 90, 96), (200, 196, 186), "modern")
+        p.plaque(38, 36, I["num"], bg=(200, 196, 186))
+        # mailbox stuffed with letters
+        d.rectangle([22, 39, 26, 44], fill=p.C((60, 60, 66)), outline=INK)
+        d.line([(23, 38), (25, 37)], fill=p.C((250, 250, 245)))
+    else:
+        p.door(29, 39, 35, 54, (90, 90, 96), (200, 196, 186), "plain")
+
+def house_home(p, I, back):
+    d = p.d
+    p.gable(8, 56, 10, 22, I["roof"])
+    p.texture((10, 22, 54, 54), "board", I["wall"])
+    p.foundation(10, 54)
+    p.eave = 23
+    # her own place: the windows stay dark, the lamp stays off, mail piles up
+    p.window(14, 28, 25, 38, I["trim"], "cross", box=False, dark=p.s < 3, curtains=None)
+    p.window(40, 28, 50, 38, I["trim"], "cross", box=False, dark=p.s < 2, curtains=None)
+    if not back:
+        p.door(28, 36, 36, 54, (70, 60, 90), I["trim"], "panel")
+        p.plaque(38, 40, I["num"])
+        p.lamp(24, 38, always_off=True)
+        for i in range(3): d.rectangle([30 + i * 2, 53 - i, 33 + i * 2, 54 - i], fill=p.C((245, 242, 230)), outline=INK)   # mail on the step
+        d.rectangle([38, 47, 46, 53], fill=p.C((70, 60, 60)), outline=INK)                    # doormat... "WELCOME"
+        d.line([(40, 50), (44, 50)], fill=p.C((150, 130, 110)))
+    else:
+        p.door(29, 39, 35, 54, (70, 60, 90), I["trim"], "plain")
+
+BUILD = {"nate_1_elm": house_nate, "june_14_elm": house_june, "dana_7_elm": house_dana, "parks_22_elm": house_parks,
+         "theo_5_willow": house_theo, "kessler_9_river": house_kessler, "rourke_3_river": house_rourke, "home_12_mill": house_home}
+
 def draw_house(hid, info, s, back=False):
     rnd = random.Random(sum(map(ord, hid)) * 100 + s * 31 + (7 if back else 0))
     img = Image.new("RGBA", (W, H), CLEAR)
-    d = ImageDraw.Draw(img)
-    C = lambda c: rgba(stage_color(c, s))
-    wall, roof = info["wall"], info["roof"]
-    door = (110, 62, 34)
-
-    # --- chimney (behind the roof) ---
-    d.rectangle([12, 0, 18, 8], fill=C(darker(roof, 0.7)), outline=INK)
-    d.line([(12, 1), (18, 1)], fill=C(lighter(roof, 1.3)))
-
-    # --- roof with shingle rows ---
-    d.polygon([(2, 14), (10, 3), (54, 3), (62, 14)], fill=C(roof), outline=INK)
-    for y in (6, 9, 12):
-        x0 = 2 + int((14 - y) * 8 / 11) + 1
-        d.line([(x0, y), (63 - x0, y)], fill=C(darker(roof, 0.82)))
-        for x in range(x0 + (y % 2) * 2, 63 - x0, 4):
-            d.point((x, y - 1), fill=C(darker(roof, 0.88)))
-    d.line([(11, 4), (53, 4)], fill=C(lighter(roof, 1.25)))     # ridge highlight
-
-    # --- walls: siding, trim, foundation ---
-    d.rectangle([4, 14, 59, 55], fill=C(wall), outline=INK)
-    for y in range(18, 52, 4):
-        d.line([(5, y), (58, y)], fill=C(darker(wall, 0.92)))
-    d.line([(5, 15), (58, 15)], fill=C(darker(wall, 0.72)))     # eave shadow
-    d.rectangle([5, 52, 58, 54], fill=C((120, 110, 105)))       # foundation
-    d.line([(5, 52), (58, 52)], fill=C((95, 88, 84)))
-
-    # --- windows with frames, shutters and sills ---
-    lit = s >= 1
-    for x in (9, 42):
-        d.rectangle([x - 3, 20, x - 1, 32], fill=C(darker(roof, 0.85)), outline=INK)    # shutters
-        d.rectangle([x + 14, 20, x + 16, 32], fill=C(darker(roof, 0.85)), outline=INK)
-        glass = (255, 210, 110) if lit else (180, 215, 240) if s >= -1 else (95, 100, 110)
-        if s == 3: glass = (255, 225, 140)
-        d.rectangle([x, 20, x + 13, 32], fill=rgba(stage_color((245, 245, 240), min(s, 0))), outline=INK)
-        d.rectangle([x + 1, 21, x + 12, 31], fill=rgba(glass if s >= 0 else stage_color(glass, s)))
-        d.line([(x + 6, 21), (x + 6, 31)], fill=rgba(stage_color((245, 245, 240), min(s, 0))))
-        d.line([(x + 1, 26), (x + 12, 26)], fill=rgba(stage_color((245, 245, 240), min(s, 0))))
-        if s >= 0: d.point((x + 2, 22), fill=(255, 255, 255, 255))                     # glint
-        if lit:                                                                          # curtains
-            d.rectangle([x + 1, 21, x + 2, 31], fill=(220, 70, 100, 255))
-            d.rectangle([x + 11, 21, x + 12, 31], fill=(220, 70, 100, 255))
-        d.rectangle([x - 1, 33, x + 14, 34], fill=C((235, 230, 220)), outline=INK)     # sill
-        if s >= 2:                                                                       # flower box
-            d.rectangle([x, 35, x + 13, 37], fill=C((150, 90, 50)), outline=INK)
-            for fx in range(x + 1, x + 13, 2):
-                d.point((fx, 34 if fx % 4 else 33), fill=[(255, 90, 160, 255), (255, 220, 60, 255), (255, 255, 255, 255)][fx % 3])
-                d.point((fx, 35), fill=(60, 150, 60, 255))
-
-    # --- door / back door ---
-    if not back:
-        d.rectangle([26, 35, 38, 55], fill=C(lighter(wall, 1.1)), outline=INK)         # frame
-        d.rectangle([28, 37, 36, 55], fill=C(door), outline=INK)
-        d.rectangle([29, 39, 35, 44], fill=C(darker(door, 0.8)))
-        d.rectangle([29, 47, 35, 53], fill=C(darker(door, 0.8)))
-        d.point((35, 46), fill=(240, 210, 90, 255))
-        d.rectangle([24, 54, 40, 55], fill=C((170, 170, 170)))                          # step
-        # porch lamp
-        lamp_on = s >= 1
-        d.rectangle([40, 38, 41, 41], fill=(255, 230, 140, 255) if lamp_on else C((80, 80, 80)), outline=INK)
-        if s >= 3:
-            for px, py in ((42, 37), (39, 37), (42, 42), (39, 42)): d.point((px, py), fill=(255, 240, 170, 180))
-    else:
-        d.line([(4, 16), (59, 16)], fill=C(darker(roof, 0.7)))
-        d.rectangle([29, 39, 35, 55], fill=C(door), outline=INK)
-        d.rectangle([30, 41, 34, 45], fill=rgba((255, 210, 110) if lit else stage_color((180, 215, 240), min(s, 0))))
-        d.rectangle([28, 54, 36, 55], fill=C((150, 150, 150)))
-        d.rectangle([38, 47, 43, 55], fill=C((90, 110, 100)), outline=INK)             # trash can
-        d.line([(38, 49), (43, 49)], fill=INK)
-        d.line([(6, 40), (24, 40)], fill=C((90, 90, 90)))                               # clothesline
-        for i, cx in enumerate((8, 14, 19)):
-            d.rectangle([cx, 41, cx + 3, 45], fill=C([(220, 80, 80), (80, 140, 220), (240, 220, 90)][i]))
-
-    draw_prop(d, info["prop"], s, C)
+    p = Painter(img, s, rnd)
+    p.roof = (0, 0, W, 14); p.eave = 16
+    BUILD[hid](p, info, back)
+    d = p.d
+    draw_prop(d, info["prop"], s, p.C)
+    p.draw_plaques()
+    if back:   # back yard bits so the south-side houses don't look like a copy of the front
+        d.rectangle([47, 49, 51, 54], fill=p.C((90, 110, 100)), outline=INK)     # trash can
+        d.line([(47, 50), (51, 50)], fill=INK)
 
     # --- vivid extras ---
     if s >= 1:   # flowers along the front
-        n = [0, 3, 6, 9][s]
-        for i in range(n):
-            fx = 6 + i * 2 if info["prop"] in ("hoop", "bikes", "forrent", "nosolicit", "scooter") and i < 5 else 42 + (i % 8) * 2
-            fx = min(fx, 58)
-            d.point((fx, 51), fill=[(255, 90, 160, 255), (255, 220, 60, 255), (255, 140, 60, 255)][i % 3])
-            d.point((fx, 52), fill=(60, 150, 60, 255))
+        for i in range([0, 3, 6, 10][s]):
+            fx = 6 + (i * 37) % 52
+            if 24 <= fx <= 40: fx += 18
+            if fx > 58: continue
+            d.point((fx, 53), fill=[(255, 90, 160, 255), (255, 220, 60, 255), (255, 140, 60, 255)][i % 3])
+            d.point((fx, 54), fill=(60, 150, 60, 255))
     if s >= 3:   # string lights under the eave + sparkles
-        for x in range(6, 58, 3):
-            y = 16 + (1 if (x // 3) % 2 else 0)
-            d.point((x, y), fill=[(255, 230, 120, 255), (255, 120, 160, 255), (140, 220, 255, 255)][(x // 3) % 3])
+        x0, _, x1, _ = p.roof
+        for x in range(int(x0) + 3, int(x1) - 2, 3):
+            d.point((x, p.eave + (1 if (x // 3) % 2 else 0)), fill=[(255, 230, 120, 255), (255, 120, 160, 255), (140, 220, 255, 255)][(x // 3) % 3])
         for _ in range(6):
-            x, y = rnd.randint(2, 61), rnd.randint(4, 50)
-            d.point((x, y), fill=(255, 250, 200, 255))
+            d.point((rnd.randint(2, 61), rnd.randint(2, 50)), fill=(255, 250, 200, 255))
 
     # --- faded damage ---
-    if s <= -1:
-        d.line([(7, 19), (11, 27), (9, 33)], fill=rgba(stage_color((110, 110, 118), 0)))
+    if s <= -1 and p.windows:   # a crack running from the first window
+        x0, y0, x1, y1 = p.windows[0]
+        d.line([(x1 + 2, y0), (x1 + 5, y0 + 6), (x1 + 3, y1 + 4)], fill=(110, 110, 118, 255))
     if s <= -2:
-        d.line([(52, 34), (56, 42), (54, 49)], fill=(110, 110, 118, 255))
-        d.polygon([(54, 3), (62, 14), (49, 14), (49, 7)], fill=CLEAR)                  # missing roof chunk
-        d.line([(49, 7), (49, 14)], fill=INK)
-        bx = 42                                                                          # boarded window
-        for y in (22, 26, 30):
-            d.line([(bx, y), (bx + 13, y - 2)], fill=(125, 105, 85, 255), width=2)
+        if len(p.windows) > 1:   # board up the last window
+            x0, y0, x1, y1 = p.windows[-1]
+            for y in range(y0 + 2, y1, 4):
+                d.line([(x0 - 1, y + 1), (x1 + 1, y - 1)], fill=(125, 105, 85, 255), width=2)
+        rx0, ry0, rx1, ry1 = p.roof   # missing chunk off the right side of the roof
+        d.polygon([(rx1 - 10, ry0), (rx1 + 1, ry0), (rx1 + 1, ry1), (rx1 - 6, ry1)], fill=CLEAR)
+        d.line([(rx1 - 10, ry0), (rx1 - 6, ry1)], fill=INK)
     if s <= -3:   # the memory dissolving: pixels fall away from the edges, everything goes see-through
         px = img.load()
         for y in range(H):
@@ -167,56 +461,49 @@ def draw_house(hid, info, s, back=False):
                 else:
                     r, g, b, a = px[x, y]
                     px[x, y] = (r, g, b, int(a * 0.82))
-        d.polygon([(2, 14), (10, 3), (20, 3), (12, 14)], fill=CLEAR)
     return img
 
 def draw_prop(d, prop, s, C):
+    """the clue on each order slip; drawn on both the front and the back so it's always findable"""
     if prop == "garden":
         for i in range(4):
-            gx = 6 + i * 5
-            d.rectangle([gx, 46, gx + 3, 53], fill=C((40, 130, 40)), outline=C((25, 90, 30)))
+            gx = 8 + i * 4
+            d.rectangle([gx, 48, gx + 2, 54], fill=C((40, 130, 40)), outline=C((25, 90, 30)))
             if s >= -1:
-                d.point((gx + 1, 47), fill=C((230, 50, 40))); d.point((gx + 2, 50), fill=C((250, 140, 30)))
-            if s >= 2: d.point((gx + 1, 52), fill=(230, 50, 40, 255))
-        d.line([(5, 54), (24, 54)], fill=C((110, 75, 45)))
+                d.point((gx + 1, 49), fill=C((230, 50, 40))); d.point((gx + 1, 52), fill=C((250, 140, 30)))
+        d.line([(6, 55), (24, 55)], fill=C((110, 75, 45)))
+        for x in range(6, 25, 3): d.line([(x, 51), (x, 55)], fill=C((240, 235, 220)))    # tiny garden fence
     elif prop == "bikes":
-        for bx, col in ((44, (220, 40, 40)), (53, (40, 120, 230))):
+        for bx, col in ((42, (220, 40, 40)), (51, (40, 120, 230))):
             d.ellipse([bx, 49, bx + 4, 53], outline=C((40, 40, 40)))
             d.ellipse([bx + 5, 49, bx + 9, 53], outline=C((40, 40, 40)))
             d.line([(bx + 2, 51), (bx + 5, 47), (bx + 7, 51)], fill=C(col))
             d.line([(bx + 5, 47), (bx + 6, 45)], fill=C((40, 40, 40)))
-    elif prop == "posters":
-        for x, c in ((9, (250, 70, 70)), (42, (60, 60, 230))):
-            d.rectangle([x + 2, 22, x + 11, 30], fill=C(c), outline=INK)
-            d.line([(x + 3, 24), (x + 10, 24)], fill=C((250, 230, 80)))
-            d.point((x + 6, 27), fill=C((255, 255, 255)))
+    elif prop == "posters":   # posters in the ground floor windows (band names in pixels)
+        for x, c in ((15, (250, 70, 70)), (41, (60, 60, 230))):
+            d.rectangle([x, 35, x + 7, 43], fill=C(c), outline=INK)
+            d.line([(x + 1, 37), (x + 6, 37)], fill=C((250, 230, 80)))
+            d.point((x + 3, 40), fill=C((255, 255, 255))); d.point((x + 4, 41), fill=C((255, 255, 255)))
     elif prop == "nosolicit":
-        d.rectangle([43, 40, 57, 47], fill=C((250, 250, 245)), outline=INK)
-        d.line([(45, 42), (55, 42)], fill=C((220, 30, 30)))
-        d.line([(45, 45), (53, 45)], fill=C((60, 60, 60)))
+        d.rectangle([29, 37, 35, 41], fill=C((250, 250, 245)), outline=INK)       # sign right on the door
+        d.line([(30, 38), (34, 38)], fill=C((220, 30, 30))); d.line([(30, 40), (33, 40)], fill=C((60, 60, 60)))
     elif prop == "forrent":
-        d.line([(51, 42), (51, 55)], fill=C((110, 80, 50)), width=2)
-        d.rectangle([44, 40, 60, 48], fill=C((230, 40, 40)), outline=INK)
-        d.rectangle([46, 42, 58, 46], fill=C((250, 250, 250)))
-        d.line([(47, 44), (57, 44)], fill=C((60, 60, 60)))
+        d.line([(16, 42), (16, 55)], fill=C((110, 80, 50)), width=2)
+        d.rectangle([9, 41, 24, 49], fill=C((230, 40, 40)), outline=INK)
+        d.rectangle([11, 43, 22, 47], fill=C((250, 250, 250)))
+        d.line([(12, 45), (21, 45)], fill=C((60, 60, 60)))
     elif prop == "scooter":
-        d.ellipse([6, 50, 11, 55], fill=INK); d.ellipse([16, 50, 21, 55], fill=INK)
-        d.point((8, 52), fill=C((160, 160, 160))); d.point((18, 52), fill=C((160, 160, 160)))
-        d.polygon([(8, 50), (19, 50), (17, 45), (11, 45)], fill=C((220, 40, 40)), outline=INK)
-        d.line([(19, 50), (20, 42)], fill=INK)
-        d.rectangle([12, 41, 17, 44], fill=C((240, 200, 60)), outline=INK)
+        d.ellipse([8, 50, 13, 55], fill=INK); d.ellipse([18, 50, 23, 55], fill=INK)
+        d.point((10, 52), fill=C((160, 160, 160))); d.point((20, 52), fill=C((160, 160, 160)))
+        d.polygon([(10, 50), (21, 50), (19, 45), (13, 45)], fill=C((220, 40, 40)), outline=INK)
+        d.line([(21, 50), (22, 42)], fill=INK)
+        d.rectangle([14, 41, 19, 44], fill=C((240, 200, 60)), outline=INK)
     elif prop == "hoop":
-        d.rectangle([48, 34, 58, 40], fill=C((250, 250, 250)), outline=INK)
-        d.rectangle([51, 36, 55, 39], outline=C((220, 60, 40)))
-        d.line([(50, 41), (56, 41)], fill=C((250, 120, 30)), width=2)
-        d.line([(51, 42), (52, 46)], fill=C((230, 230, 230))); d.line([(55, 42), (54, 46)], fill=C((230, 230, 230)))
-        d.ellipse([8, 49, 13, 54], fill=C((240, 120, 30)), outline=INK)
-        d.line([(8, 51), (13, 51)], fill=INK)
-    elif prop == "cactus":
-        d.rectangle([14, 25, 17, 31], fill=C((60, 150, 70)))
-        d.rectangle([12, 26, 13, 28], fill=C((60, 150, 70))); d.rectangle([18, 25, 19, 27], fill=C((60, 150, 70)))
-        d.rectangle([13, 30, 18, 31], fill=C((180, 90, 50)))
-        d.rectangle([22, 37, 24, 40], fill=(60, 60, 60, 255))   # porch light, always off
+        pass   # drawn with the house (it hangs over the garage)
+    elif prop == "cactus":   # in the right window, still alive even when nothing else is
+        d.rectangle([44, 31, 46, 36], fill=C((60, 150, 70)))
+        d.rectangle([42, 32, 43, 34], fill=C((60, 150, 70))); d.rectangle([47, 31, 48, 33], fill=C((60, 150, 70)))
+        d.rectangle([43, 36, 47, 37], fill=C((180, 90, 50)))
 
 for hid, info in HOUSES.items():
     for back in (False, True):

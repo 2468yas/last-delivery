@@ -18,12 +18,15 @@ public class Car : MonoBehaviour
     float speed;
     float endX;
     bool hitPlayer;
+    float currentSpeed;
+    bool honked;
 
     public void Init(HazardSpawner owner, float direction, float carSpeed, float despawnX)
     {
         spawner = owner;
         dir = direction;
         speed = carSpeed;
+        currentSpeed = carSpeed;
         endX = despawnX;
 
         sr = GetComponent<SpriteRenderer>();
@@ -49,7 +52,9 @@ public class Car : MonoBehaviour
         if (spawner == null || spawner.Paused) return;
 
         Vector2 before = rb.position;
-        Vector2 after = before + new Vector2(dir * speed * Time.fixedDeltaTime, 0f);
+        bool stopping = ShouldYield();
+        currentSpeed = Mathf.MoveTowards(currentSpeed, stopping ? 0f : speed, (stopping ? 14f : 4f) * Time.fixedDeltaTime);
+        Vector2 after = before + new Vector2(dir * currentSpeed * Time.fixedDeltaTime, 0f);
         rb.MovePosition(after);
 
         PlayerMovement player = spawner.Player;
@@ -65,7 +70,7 @@ public class Car : MonoBehaviour
             if (dy < GustRange && !hitPlayer)
             {
                 float closeness = 1f - dy / GustRange;
-                stack.Push(dir * 0.45f * closeness * (speed / 5f));
+                stack.Push(dir * 0.45f * closeness * (currentSpeed / 5f));
                 if (closeness > 0.4f) player.RumbleFor(0.2f, 0.1f, 0.2f);
             }
         }
@@ -98,7 +103,7 @@ public class Car : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D other)
     {
-        if (hitPlayer || spawner == null || spawner.Paused) return;
+        if (hitPlayer || spawner == null || spawner.Paused || currentSpeed < 0.6f) return;   // a stopped car doesn't hit anyone
         PlayerMovement player = other.attachedRigidbody != null ? other.attachedRigidbody.GetComponent<PlayerMovement>() : null;
         if (player == null) return;
 
@@ -108,7 +113,12 @@ public class Car : MonoBehaviour
         player.Knockback(new Vector2(dir * 3f, away * 5f), 0.35f);
         AudioManager.Play("wrong");
 
-        if (PizzaStack.HasPizza && !PizzaStack.Crushed && spawner.Stack != null)
+        if (PizzaStack.HasPizza && !PizzaStack.Crushed && Upgrades.Has("scooter"))
+        {
+            PizzaStack.Crush();   // the scooter's catch: a hit at that speed wrecks the whole stack
+            FloatingText.Spawn("CRASH!", (Vector2)transform.position + new Vector2(0f, 1.2f), new Color(1f, 0.4f, 0.35f));
+        }
+        else if (PizzaStack.HasPizza && !PizzaStack.Crushed && spawner.Stack != null)
         {
             spawner.Stack.Push(dir * 1.6f);
             FloatingText.Spawn("HONK!", (Vector2)transform.position + new Vector2(0f, 1.2f), new Color(1f, 0.5f, 0.4f));
@@ -117,6 +127,27 @@ public class Car : MonoBehaviour
         {
             FloatingText.Spawn("HONK!", (Vector2)transform.position + new Vector2(0f, 1.2f), new Color(1f, 0.85f, 0.4f));
         }
+    }
+
+    // round 3: drivers stop for her on a crosswalk, but not when she jaywalks (they honk instead).
+    // Testers said the crosswalks didn't change their route at all, now they're the safe way across.
+    bool ShouldYield()
+    {
+        PlayerMovement p = spawner.Player;
+        if (p == null) return false;
+        Vector2 feet = p.FeetPosition;
+        float ahead = (feet.x - rb.position.x) * dir;           // how far in front of the car she is
+        bool inLane = Mathf.Abs(feet.y - rb.position.y) < 1.4f && Mathf.Abs(feet.y) < StreetLayout.CurbY + 0.2f;
+        if (!inLane || ahead < 0.5f || ahead > 5f) return false;
+
+        if (StreetLayout.OnCrosswalk(feet.x)) return true;
+        if (!honked && ahead < 4.5f)
+        {
+            honked = true;
+            AudioManager.Play("wrong", 0.35f);
+            FloatingText.Spawn("beep beep!", rb.position + new Vector2(0f, 1.2f), new Color(1f, 0.85f, 0.4f));
+        }
+        return false;
     }
 
     static bool Crossed(float from, float to, float x)

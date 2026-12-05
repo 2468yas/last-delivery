@@ -120,6 +120,7 @@ public class Doorkeeper : Enemy
     {
         if (GuardedHouseId != null) guarding.Remove(GuardedHouseId);
         FloatingText.Spawn("The door is clear", (Vector2)transform.position + new Vector2(0f, 2f), new Color(0.7f, 1f, 0.7f));
+        Toast.Show("The door is clear, you can deliver there now. It left a memory shard too.");
         AudioManager.Play("door_open");
     }
 }

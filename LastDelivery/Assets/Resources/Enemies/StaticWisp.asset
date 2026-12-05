@@ -41,5 +41,5 @@ MonoBehaviour:
   minHazardLevel: 2
   baseCount: 1
   extraPerLevel: 1
-  maxCount: 3
+  maxCount: 4
   respawnSeconds: 35

@@ -15,9 +15,8 @@ public class PlayerMovement : MonoBehaviour
     public static PlayerMovement Instance { get; private set; }
 
     [Header("Top speed")]
-    public float speed = 5f;                    // empty-handed
+    public float speed = 6.2f;                  // empty-handed (was 5: walking back felt slow in playtests)
     public float carryingSpeed = 4.2f;          // with a stack of pizzas
-    public float steadySpeedMultiplier = 0.5f;  // holding SHIFT / LB
 
     [Header("Momentum (units per second, per second)")]
     public float acceleration = 16f;
@@ -44,6 +43,7 @@ public class PlayerMovement : MonoBehaviour
     float stunTimer;
     float rumbleTimer;
     bool grippyShoes;
+    float emptyBoost = 1f, carryBoost = 1f, steadyMult = 0.5f;   // from upgrades
 
     void Awake()
     {
@@ -64,7 +64,10 @@ public class PlayerMovement : MonoBehaviour
 
     void OnEnable()
     {
-        grippyShoes = GameState.Get().data.ownedUpgrades.Contains("grippy_shoes");
+        grippyShoes = Upgrades.Has("grippy_shoes");
+        emptyBoost = Upgrades.EmptySpeedMultiplier;
+        carryBoost = Upgrades.CarrySpeedMultiplier;
+        steadyMult = Upgrades.SteadySpeed;
         lastVelocity = rb != null ? rb.linearVelocity : Vector2.zero;
     }
 
@@ -102,9 +105,9 @@ public class PlayerMovement : MonoBehaviour
         float dt = Time.fixedDeltaTime;
         bool carrying = PizzaStack.HasPizza && !PizzaStack.Crushed;
 
-        float top = carrying ? carryingSpeed : speed;
-        if (Steadying) top *= steadySpeedMultiplier;
-        float accel = carrying ? carryingAcceleration : acceleration;
+        float top = carrying ? carryingSpeed * carryBoost : speed * emptyBoost;
+        if (Steadying) top *= steadyMult;
+        float accel = carrying ? carryingAcceleration : acceleration * Mathf.Max(1f, emptyBoost * 0.9f);   // faster gear gets up to speed faster too
         float decel = carrying ? carryingDeceleration : deceleration;
         if (grippyShoes) decel *= 1.25f;
 

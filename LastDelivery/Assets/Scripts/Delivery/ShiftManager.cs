@@ -34,10 +34,11 @@ public class ShiftManager : MonoBehaviour
         public Image timerFill;
         public Text timerText;
         public bool wasLate;
+        public Text dirText;           // round 3: live "<- west" / "east ->" on the slip
     }
 
     public float interactRange = 1.4f;
-    public float hintAfterSeconds = 40f;     // the right house's label lights up after this long
+    public float hintAfterSeconds = 20f;     // the right house's label lights up after this long (was 40, testers got lost)
     public float realSecondsPerGameMinute = 1.5f;
 
     [Header("Tips (round 2)")]
@@ -47,7 +48,7 @@ public class ShiftManager : MonoBehaviour
     public int earlyBonusMax = 6;            // up to +$6 for arriving with lots of time left
     public float lateDollarsPerSecond = 0.25f;   // -$1 every 4 seconds late
     public int minIntactTip = 5;             // an intact pizza never tips less than this
-    public int stackBonusPerExtra = 2;       // +$2 per extra pizza that was on the stack
+    // stacking bonus per extra pizza: Upgrades.StackBonusPerBox ($2, or $5 with Combo Deal)
 
     Phase phase;
     DayInfo day;
@@ -62,7 +63,7 @@ public class ShiftManager : MonoBehaviour
     float messageTimer;
     float noteTimer;
     float bellNagTimer;
-    bool bellTipShown, curbTipShown, steadyTipShown;
+    bool bellTipShown, curbTipShown, steadyTipShown, meterTipShown, crosswalkTipShown;
     int lastTips = -1, lastMemories = -1, lastDelivered = -1;
     bool bellWasReady = true;
 
@@ -127,9 +128,21 @@ public class ShiftManager : MonoBehaviour
         notebook.showSkipTutorial = tutorial;
         notebook.onSkipTutorial = () => StartCoroutine(Blackout(0.6f));
 
+        Toast.Shown += OnToast;
         AudioManager.PlayMusic(day.music);
         if (tutorial) StartCoroutine(TutorialOpening());
         else ShowIntro();
+    }
+
+    void OnDestroy()
+    {
+        Toast.Shown -= OnToast;
+    }
+
+    // enemies and pick-ups announce what they gave you (testers had no idea what defeating one did)
+    void OnToast(string text)
+    {
+        if (phase == Phase.Playing) Flash(text, 3.5f);
     }
 
     void Update()
@@ -204,7 +217,7 @@ public class ShiftManager : MonoBehaviour
             {
                 SetPrompt(carried.Count == 0
                     ? "Press " + GameInput.InteractName + " to pick up an order"
-                    : "Press " + GameInput.InteractName + " to stack another order (" + (carried.Count + 1) + "/" + Mathf.Min(TripLimit(), carried.Count + day.orders.Count - nextOrder) + ")   +$" + stackBonusPerExtra + " each, but wobblier");
+                    : "Press " + GameInput.InteractName + " to stack another order (" + (carried.Count + 1) + "/" + Mathf.Min(TripLimit(), carried.Count + day.orders.Count - nextOrder) + ")   +$" + Upgrades.StackBonusPerBox + " each, but wobblier");
                 if (interact) TakeOrder();
             }
             else SetPrompt(PizzaStack.Crushed ? "The stack is crushed... deliver what's left first." : "Go deliver your orders!");
@@ -255,7 +268,7 @@ public class ShiftManager : MonoBehaviour
         HouseVisual house = FindHouse(o.houseId);
         float promised = 0f;
         if (house != null && shop != null)
-            promised = baseSeconds + Vector2.Distance(shop.DoorPosition, house.DoorPosition) * secondsPerUnit + secondsPerExtraOrder * carried.Count;
+            promised = (baseSeconds + Vector2.Distance(shop.DoorPosition, house.DoorPosition) * secondsPerUnit + secondsPerExtraOrder * carried.Count) * Upgrades.TimerMultiplier;
 
         Carried c = new Carried { order = o, house = house, promised = promised };
         carried.Add(c);
@@ -264,6 +277,12 @@ public class ShiftManager : MonoBehaviour
         LayoutSlips();
 
         if (tutorial) OnTutorialPickup(o);
+        else if (first && !meterTipShown && GameState.Get().data.currentDay <= 2)
+        {
+            // a tester kept crushing pizzas because she didn't know the bar over her head was the balance meter
+            meterTipShown = true;
+            Flash("The bar over your head is the stack's balance. Keep the white mark in the green, hold " + PlayerControls.SteadyName + " to steady.", 7f);
+        }
     }
 
     void TryDeliver(HouseVisual house)
@@ -302,17 +321,17 @@ public class ShiftManager : MonoBehaviour
     int TipFor(Carried c, bool intact, out string why)
     {
         if (!intact) { why = "crushed"; return GameState.TipsCrushed; }
-        int tip = GameState.TipsIntact;
-        why = "";
+        int tip = GameState.TipsIntact + Upgrades.IntactBonus;
+        why = Upgrades.IntactBonus > 0 ? "regulars" : "";
         if (c.promised > 0f)
         {
             float left = c.promised - c.elapsed;
-            if (left >= 0f) { tip += Mathf.RoundToInt(earlyBonusMax * left / c.promised); why = "on time"; }
-            else { tip = Mathf.Max(minIntactTip, tip - Mathf.FloorToInt(-left * lateDollarsPerSecond)); why = "late"; }
+            if (left >= 0f) { tip += Mathf.RoundToInt(earlyBonusMax * left / c.promised); why += (why == "" ? "" : ", ") + "on time"; }
+            else { tip = Mathf.Max(minIntactTip, tip - Mathf.FloorToInt(-left * lateDollarsPerSecond * Upgrades.LatePenaltyMultiplier)); why += (why == "" ? "" : ", ") + "late"; }
         }
         if (c.stackSize > 1)
         {
-            tip += stackBonusPerExtra * (c.stackSize - 1);
+            tip += Upgrades.StackBonusPerBox * (c.stackSize - 1);
             why += (why == "" ? "" : ", ") + "stacked x" + c.stackSize;
         }
         return tip;
@@ -440,6 +459,16 @@ public class ShiftManager : MonoBehaviour
     // in normal shifts: one reminder per shift if she never rings the bell with an enemy right there
     void UpdateBellReminder()
     {
+        // first time she steps into the road with pizza (Mon/Tue): crosswalks are the safe way over
+        if (!crosswalkTipShown && carried.Count > 0 && player != null && GameState.Get().data.currentDay <= 2
+            && Mathf.Abs(player.position.y) < StreetLayout.CurbY - 0.3f)
+        {
+            crosswalkTipShown = true;
+            Flash(StreetLayout.OnCrosswalk(player.position.x)
+                ? "Cars stop for you on the crosswalks."
+                : "Cars won't stop if you jaywalk, and the curb jolts the stack. Use the crosswalks!", 5f);
+        }
+
         if (bellTipShown || bell == null || bell.TimesRung > 0) return;
         if (ClosestEnemy(4.5f) != null)
         {
@@ -597,6 +626,13 @@ public class ShiftManager : MonoBehaviour
             bool atHouse = near != null && near == c.house;
             c.slip.localScale = Vector3.one * (atHouse ? 1.08f : 1f);
 
+            // which way to walk (just east/west, she still has to read the clue to find the house)
+            if (c.dirText != null && c.house != null && player != null)
+            {
+                float dx = c.house.DoorPosition.x - player.position.x;
+                c.dirText.text = atHouse ? "HERE" : Mathf.Abs(dx) < 3f ? "close" : dx > 0 ? "east >" : "< west";
+            }
+
             if (c.promised <= 0f) continue;
             float left = c.promised - c.elapsed;
             float frac = Mathf.Clamp01(left / c.promised);
@@ -627,7 +663,7 @@ public class ShiftManager : MonoBehaviour
 
             bool isTarget = false;
             foreach (Carried c in carried)
-                if (c.house == pair.Key && (tutorial || c.elapsed > hintAfterSeconds)) isTarget = true;
+                if (c.house == pair.Key && (tutorial || c.elapsed > hintAfterSeconds || OldBellShowing())) isTarget = true;
             float pulse = 0.6f + 0.4f * Mathf.Sin(Time.time * 6f);
             pair.Value.color = isTarget ? new Color(1f, 0.86f, 0.2f, pulse + 0.2f) : new Color(1f, 1f, 1f, 0.85f);
             pair.Value.text = isTarget ? "v " + pair.Key.displayName + " v" : pair.Key.displayName;
@@ -643,6 +679,12 @@ public class ShiftManager : MonoBehaviour
             RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screen, null, out Vector2 local);
             marker.rectTransform.anchoredPosition = local + new Vector2(0f, 8f * Mathf.Sin(Time.time * 5f));
         }
+    }
+
+    // The Old Bell (tier 3 upgrade): every ring lights up where your orders go for a few seconds
+    bool OldBellShowing()
+    {
+        return bell != null && Upgrades.Has("old_bell") && Time.time - bell.LastRingTime < 4f;
     }
 
     // ---------------- UI ----------------
@@ -734,19 +776,24 @@ public class ShiftManager : MonoBehaviour
 
         Text title = UIHelper.MakeText(c.slip, c.order.food.ToUpper(), new Vector2(-8, 18), 18, ink, UIHelper.Bold);
         title.alignment = TextAnchor.MiddleLeft;
-        title.rectTransform.sizeDelta = new Vector2(250, 22);
-        title.rectTransform.anchoredPosition = new Vector2(-12, 22);
+        title.rectTransform.sizeDelta = new Vector2(200, 22);       // leaves room for the east/west hint on the right
+        title.rectTransform.anchoredPosition = new Vector2(-37, 22);
         title.horizontalOverflow = HorizontalWrapMode.Wrap;
         title.verticalOverflow = VerticalWrapMode.Truncate;   // shrink to one line instead of spilling onto the clue
         title.resizeTextForBestFit = true; title.resizeTextMinSize = 10; title.resizeTextMaxSize = 18;
 
-        string where = c.house != null ? "House with " + c.order.clue : char.ToUpper(c.order.clue[0]) + c.order.clue.Substring(1);
+        string where = c.house != null
+            ? "House with " + c.order.clue + (c.house.DoorPosition.y > 0f ? " (north side)" : " (south side)")
+            : char.ToUpper(c.order.clue[0]) + c.order.clue.Substring(1);
         Text clue = UIHelper.MakeText(c.slip, where, new Vector2(-12, -4), 16, ink, UIHelper.Regular);
         clue.alignment = TextAnchor.MiddleLeft;
         clue.rectTransform.sizeDelta = new Vector2(250, 32);  // room for two short lines
         clue.horizontalOverflow = HorizontalWrapMode.Wrap;
         clue.verticalOverflow = VerticalWrapMode.Truncate;
         clue.resizeTextForBestFit = true; clue.resizeTextMinSize = 11; clue.resizeTextMaxSize = 16;
+
+        c.dirText = UIHelper.MakeText(c.slip, "", new Vector2(108, 22), 15, new Color(0.55f, 0.2f, 0.1f), UIHelper.Bold);
+        c.dirText.rectTransform.sizeDelta = new Vector2(80, 20);
 
         if (c.promised > 0f)
         {

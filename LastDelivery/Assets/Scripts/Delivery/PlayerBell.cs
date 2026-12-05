@@ -20,6 +20,7 @@ public class PlayerBell : MonoBehaviour
     public float CooldownLeft { get; private set; }
     public bool Ready => CooldownLeft <= 0f;
     public int TimesRung { get; private set; }        // ShiftManager stops nagging once she's used it
+    public float LastRingTime { get; private set; } = -999f;   // The Old Bell upgrade: ShiftManager lights up your houses after a ring
 
     PlayerMovement movement;
     StackBalance stack;
@@ -28,6 +29,12 @@ public class PlayerBell : MonoBehaviour
     {
         movement = GetComponent<PlayerMovement>();
         stack = GetComponent<StackBalance>();
+
+        // upgrades (Upgrades.cs)
+        radius *= Upgrades.BellRadiusMultiplier;
+        cooldown *= Upgrades.BellCooldownMultiplier;
+        damage += Upgrades.BellBonusDamage;
+        if (Upgrades.Has("heavy_bell")) stackJiggle *= 1.6f;
     }
 
     void Update()
@@ -41,6 +48,7 @@ public class PlayerBell : MonoBehaviour
     {
         CooldownLeft = cooldown;
         TimesRung++;
+        LastRingTime = Time.time;
         Vector2 center = movement.FeetPosition + new Vector2(0f, 0.5f);
 
         AudioManager.Play("bell");
