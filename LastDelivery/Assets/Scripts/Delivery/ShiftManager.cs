@@ -66,6 +66,9 @@ public class ShiftManager : MonoBehaviour
     bool bellTipShown, curbTipShown, steadyTipShown, meterTipShown, crosswalkTipShown;
     int lastTips = -1, lastMemories = -1, lastDelivered = -1;
     bool bellWasReady = true;
+    Text areaBanner;
+    float areaBannerTimer;
+    readonly HashSet<string> areasSeen = new HashSet<string>();
 
     HouseVisual[] houses;
     readonly Dictionary<HouseVisual, Text> labels = new Dictionary<HouseVisual, Text>();
@@ -117,11 +120,14 @@ public class ShiftManager : MonoBehaviour
             bell = player.GetComponent<PlayerBell>();
             if (bell == null) bell = player.gameObject.AddComponent<PlayerBell>();
             if (player.GetComponent<CurbJolt>() == null) player.gameObject.AddComponent<CurbJolt>();
+            if (player.GetComponent<TerrainEffects>() == null) player.gameObject.AddComponent<TerrainEffects>();   // round 4: hill / park
         }
         spawner = new GameObject("Enemies").AddComponent<EnemySpawner>();
 
         if (cam != null) cam.backgroundColor = day.grass;
         BuildUI();
+        Minimap.Create(hudRoot.transform, new Vector2(548, 218), 200f, KnownTargets);   // round 4: the town map in the corner
+        TerrainEffects.AreaEntered += OnAreaEntered;
         notebook = NotebookMenu.CreateInGame();
         notebook.leftPageText = NotebookNotes;
         notebook.canOpen = () => phase == Phase.Playing || phase == Phase.ReadingNote || phase == Phase.Intro;
@@ -137,6 +143,7 @@ public class ShiftManager : MonoBehaviour
     void OnDestroy()
     {
         Toast.Shown -= OnToast;
+        TerrainEffects.AreaEntered -= OnAreaEntered;
     }
 
     // enemies and pick-ups announce what they gave you (testers had no idea what defeating one did)
@@ -145,9 +152,54 @@ public class ShiftManager : MonoBehaviour
         if (phase == Phase.Playing) Flash(text, 3.5f);
     }
 
+    // ---------------- round 4: the whole town ----------------
+
+    // where her orders go, once she's earned the hint (same rule as the glowing house labels)
+    List<Vector2> KnownTargets()
+    {
+        List<Vector2> list = new List<Vector2>();
+        foreach (Carried c in carried)
+            if (c.house != null && (tutorial || c.elapsed > hintAfterSeconds || OldBellShowing())) list.Add(c.house.DoorPosition);
+        return list;
+    }
+
+    // a banner when she walks into a new part of town (the first time each shift it says what's different)
+    void OnAreaEntered(string area)
+    {
+        if (areaBanner == null || phase == Phase.Blackout) return;
+        string note = "";
+        if (!areasSeen.Contains(area))
+        {
+            areasSeen.Add(area);
+            if (area == "Bell Hill") note = "Steep! The stack leans downhill, and the turns throw it around.";
+            else if (area == "Willow Pond") note = "Calm here. The stack settles down.";
+            else if (area == "Mill Bridge" && TownMap.Instance != null && !TownMap.Instance.BridgeOpen) note = "Closed.";
+            else if (area == "???") note = "...";
+        }
+        areaBanner.text = area.ToUpper() + (note != "" ? "\n<size=18>" + note + "</size>" : "");
+        areaBanner.supportRichText = true;
+        areaBannerTimer = note != "" ? 4f : 2.2f;
+    }
+
+    void UpdateAreaBanner()
+    {
+        if (areaBanner == null) return;
+        if (areaBannerTimer > 0f) areaBannerTimer -= Time.deltaTime;
+        float a = Mathf.Clamp01(areaBannerTimer / 0.6f);
+        areaBanner.color = new Color(1f, 0.86f, 0.55f, a);
+    }
+
+    // walking distance from Corner Slice to the house (the town's streets), or a straight line on the old street
+    float DistanceFromShop(HouseVisual house)
+    {
+        if (TownMap.Instance != null) return TownMap.PathDistanceFromShop(house.DoorPosition);
+        return Vector2.Distance(shop.DoorPosition, house.DoorPosition);
+    }
+
     void Update()
     {
         if (NotebookMenu.IsPaused) return;
+        UpdateAreaBanner();
         if (GameInput.OpenSaveFolderPressed()) SaveManager.OpenSaveFolder();
         if (GameInput.ToggleStateLabelsPressed()) Enemy.ShowStateLabels = !Enemy.ShowStateLabels;
         if (phase == Phase.Playing) gameMinutes += Time.deltaTime / realSecondsPerGameMinute;
@@ -268,7 +320,7 @@ public class ShiftManager : MonoBehaviour
         HouseVisual house = FindHouse(o.houseId);
         float promised = 0f;
         if (house != null && shop != null)
-            promised = (baseSeconds + Vector2.Distance(shop.DoorPosition, house.DoorPosition) * secondsPerUnit + secondsPerExtraOrder * carried.Count) * Upgrades.TimerMultiplier;
+            promised = (baseSeconds + DistanceFromShop(house) * secondsPerUnit + secondsPerExtraOrder * carried.Count) * Upgrades.TimerMultiplier;
 
         Carried c = new Carried { order = o, house = house, promised = promised };
         carried.Add(c);
@@ -404,7 +456,7 @@ public class ShiftManager : MonoBehaviour
         }
         // trip 2: one faded memory waits between Corner Slice and the house across the street
         if (trip == 1 && carried.Count == 1 && spawner != null)
-            spawner.SpawnAt(EnemyKind.Shade, new Vector2(15f, -0.6f));
+            spawner.SpawnAt(EnemyKind.Shade, TownMap.Data != null ? TownMap.Data.tutorialShade.V : new Vector2(15f, -0.6f));
     }
 
     void UpdateTutorial()
@@ -424,8 +476,14 @@ public class ShiftManager : MonoBehaviour
         // crossing the street with a stack
         if (!curbTipShown && carried.Count > 0 && player != null)
         {
-            float y = Mathf.Abs(player.position.y);
-            if (y > StreetLayout.CurbY - 0.4f && y < StreetLayout.CurbY + 0.2f && !StreetLayout.OnCrosswalk(player.position.x) && player.position.y < 0.5f)
+            bool steppingIntoRoad;
+            if (TownMap.Instance != null) steppingIntoRoad = TownMap.SurfaceAt(FeetOf(player)) == 'r';
+            else
+            {
+                float y = Mathf.Abs(player.position.y);
+                steppingIntoRoad = y > StreetLayout.CurbY - 0.4f && y < StreetLayout.CurbY + 0.2f && !StreetLayout.OnCrosswalk(player.position.x) && player.position.y < 0.5f;
+            }
+            if (steppingIntoRoad)
             {
                 curbTipShown = true;
                 Flash("Stepping off the curb jolts the stack. The striped crosswalks are smooth.", 6f);
@@ -434,8 +492,23 @@ public class ShiftManager : MonoBehaviour
 
         // the last order: partway down the street, it just... ends
         Carried last = carried.Find(c => c.order.houseId == "mill_bridge");
-        if (last != null && player != null && player.position.x >= day.blackoutX)
+        if (last != null && player != null && ReachedBridgeApproach())
             StartCoroutine(Blackout(2.2f));
+    }
+
+    // the town: partway down Mill Rd, with the bridge in sight. The old street: past blackoutX.
+    bool ReachedBridgeApproach()
+    {
+        if (TownMap.Data == null) return player.position.x >= day.blackoutX;
+        Vector2 a = TownMap.Data.bridgeApproach.V;
+        Vector2 f = FeetOf(player);
+        return f.x >= a.x && Mathf.Abs(f.y - a.y) < 4f;
+    }
+
+    static Vector2 FeetOf(Transform t)
+    {
+        PlayerMovement pm = t.GetComponent<PlayerMovement>();
+        return pm != null ? pm.FeetPosition : (Vector2)t.position;
     }
 
     IEnumerator Blackout(float silence)
@@ -460,11 +533,14 @@ public class ShiftManager : MonoBehaviour
     void UpdateBellReminder()
     {
         // first time she steps into the road with pizza (Mon/Tue): crosswalks are the safe way over
-        if (!crosswalkTipShown && carried.Count > 0 && player != null && GameState.Get().data.currentDay <= 2
-            && Mathf.Abs(player.position.y) < StreetLayout.CurbY - 0.3f)
+        bool inRoad = player != null && (TownMap.Instance != null
+            ? TownMap.IsRoad(FeetOf(player))
+            : Mathf.Abs(player.position.y) < StreetLayout.CurbY - 0.3f);
+        if (!crosswalkTipShown && carried.Count > 0 && GameState.Get().data.currentDay <= 2 && inRoad)
         {
             crosswalkTipShown = true;
-            Flash(StreetLayout.OnCrosswalk(player.position.x)
+            bool onCrosswalk = TownMap.Instance != null ? TownMap.IsCrosswalk(FeetOf(player)) : StreetLayout.OnCrosswalk(player.position.x);
+            Flash(onCrosswalk
                 ? "Cars stop for you on the crosswalks."
                 : "Cars won't stop if you jaywalk, and the curb jolts the stack. Use the crosswalks!", 5f);
         }
@@ -547,10 +623,19 @@ public class ShiftManager : MonoBehaviour
         return h12 + ":" + (m % 60).ToString("00") + " " + ampm;
     }
 
+    // which part of town (the town) or which side of the street (the old street)
+    static string SlipArea(HouseVisual house)
+    {
+        string area = TownMap.HouseArea(house.houseId);
+        if (area != "") return " (" + area + ")";
+        return house.DoorPosition.y > 0f ? " (north side)" : " (south side)";
+    }
+
     string NotebookNotes()
     {
         SaveData d = GameState.Get().data;
         string s = day.name.ToUpper() + "   " + Clock(gameMinutes) + "\n";
+        if (player != null && TownMap.Instance != null && TownMap.AreaAt(FeetOf(player)) != "") s += "Somewhere around " + TownMap.AreaAt(FeetOf(player)) + "\n";
         s += "Delivered " + delivered + " of " + day.orders.Count + "   Tips $" + d.tips + "\n";
         if (carried.Count > 0)
         {
@@ -626,11 +711,14 @@ public class ShiftManager : MonoBehaviour
             bool atHouse = near != null && near == c.house;
             c.slip.localScale = Vector3.one * (atHouse ? 1.08f : 1f);
 
-            // which way to walk (just east/west, she still has to read the clue to find the house)
+            // which way to walk (just a compass direction, she still has to read the clue to find the house)
             if (c.dirText != null && c.house != null && player != null)
             {
-                float dx = c.house.DoorPosition.x - player.position.x;
-                c.dirText.text = atHouse ? "HERE" : Mathf.Abs(dx) < 3f ? "close" : dx > 0 ? "east >" : "< west";
+                Vector2 to = c.house.DoorPosition - (Vector2)player.position;
+                if (TownMap.Instance != null)
+                    c.dirText.text = atHouse ? "HERE" : to.magnitude < 3f ? "close" : TownMap.DirectionWord(player.position, c.house.DoorPosition);
+                else
+                    c.dirText.text = atHouse ? "HERE" : Mathf.Abs(to.x) < 3f ? "close" : to.x > 0 ? "east >" : "< west";
             }
 
             if (c.promised <= 0f) continue;
@@ -740,6 +828,7 @@ public class ShiftManager : MonoBehaviour
         prompt.horizontalOverflow = HorizontalWrapMode.Wrap;      // long tips wrap instead of running under the slips
         prompt.rectTransform.sizeDelta = new Vector2(640, 60);
         controlsText = UIHelper.MakeText(hud, "", new Vector2(0, -342), 14, new Color(1f, 1f, 1f, 0.6f));
+        areaBanner = UIHelper.Outlined(UIHelper.MakeText(hud, "", new Vector2(0, 252), 30, Color.clear, UIHelper.Sign), 2f, 0.9f);   // round 4: "BELL HILL"
 
         marker = UIHelper.Outlined(UIHelper.MakeText(hud, "v", Vector2.zero, 44, UIHelper.Warm, UIHelper.Bold), 3f);
         marker.enabled = false;
@@ -783,7 +872,7 @@ public class ShiftManager : MonoBehaviour
         title.resizeTextForBestFit = true; title.resizeTextMinSize = 10; title.resizeTextMaxSize = 18;
 
         string where = c.house != null
-            ? "House with " + c.order.clue + (c.house.DoorPosition.y > 0f ? " (north side)" : " (south side)")
+            ? "House with " + c.order.clue + SlipArea(c.house)
             : char.ToUpper(c.order.clue[0]) + c.order.clue.Substring(1);
         Text clue = UIHelper.MakeText(c.slip, where, new Vector2(-12, -4), 16, ink, UIHelper.Regular);
         clue.alignment = TextAnchor.MiddleLeft;

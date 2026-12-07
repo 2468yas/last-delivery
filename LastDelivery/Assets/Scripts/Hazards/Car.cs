@@ -20,9 +20,11 @@ public class Car : MonoBehaviour
     bool hitPlayer;
     float currentSpeed;
     bool honked;
+    float roadY;        // centre line of the street it drives on (round 4: the town has several)
 
-    public void Init(HazardSpawner owner, float direction, float carSpeed, float despawnX)
+    public void Init(HazardSpawner owner, float direction, float carSpeed, float despawnX, float roadCenterY = 0f)
     {
+        roadY = roadCenterY;
         spawner = owner;
         dir = direction;
         speed = carSpeed;
@@ -137,10 +139,11 @@ public class Car : MonoBehaviour
         if (p == null) return false;
         Vector2 feet = p.FeetPosition;
         float ahead = (feet.x - rb.position.x) * dir;           // how far in front of the car she is
-        bool inLane = Mathf.Abs(feet.y - rb.position.y) < 1.4f && Mathf.Abs(feet.y) < StreetLayout.CurbY + 0.2f;
+        bool inLane = Mathf.Abs(feet.y - rb.position.y) < 1.4f && Mathf.Abs(feet.y - roadY) < StreetLayout.CurbY + 0.2f;
         if (!inLane || ahead < 0.5f || ahead > 5f) return false;
 
-        if (StreetLayout.OnCrosswalk(feet.x)) return true;
+        bool onCrosswalk = TownMap.Instance != null ? TownMap.IsCrosswalk(feet) : StreetLayout.OnCrosswalk(feet.x);
+        if (onCrosswalk) return true;
         if (!honked && ahead < 4.5f)
         {
             honked = true;

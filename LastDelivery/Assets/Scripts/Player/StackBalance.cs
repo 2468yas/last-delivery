@@ -42,6 +42,12 @@ public class StackBalance : MonoBehaviour
     public float meterHeight = 1.55f;
 
     public float Sway => sway;             // -1 (falling left) .. 1 (falling right)
+
+    // Shubh (round 4, the whole town): set every frame by TerrainEffects from the ground she's on.
+    // Willow Pond is calm (less wobble, slower fall), Bell Hill wobbles more and leans the stack downhill.
+    [HideInInspector] public float terrainWobble = 1f;
+    [HideInInspector] public float terrainFall = 1f;
+    [HideInInspector] public float terrainLean = 0f;
     public const float DangerZone = 0.6f;
 
     PlayerMovement movement;
@@ -117,18 +123,18 @@ public class StackBalance : MonoBehaviour
 
         float hands = handStrength * holderFactor * (steady ? steadyStrength : 1f);
         float handPull = -Mathf.Clamp(sway, -handLimit, handLimit) * hands;
-        float fall = gravity * tallFall * sway;
+        float fall = gravity * tallFall * terrainFall * sway;
 
         // speeding up to the right leaves the stack behind (it leans left), like a real stack
-        float fromMomentum = -accelEffect * tallWobble * bagFactor * movement.Acceleration.x;
+        float fromMomentum = -accelEffect * tallWobble * bagFactor * Mathf.Lerp(1f, terrainWobble, 0.5f) * movement.Acceleration.x;
 
         // a little wobble while walking (more on later days, none when standing still)
         float walk = movement.Velocity.magnitude / Mathf.Max(0.01f, movement.carryingSpeed);
         float noise = (Mathf.PerlinNoise(Time.time * 1.7f, noiseSeed) - 0.5f) * 2f;
-        float jitter = noise * walkJitter * tallWobble * walk * dayFactor * bagFactor * (steady ? 0.3f : 1f);
+        float jitter = noise * walkJitter * tallWobble * walk * dayFactor * bagFactor * terrainWobble * (steady ? 0.3f : 1f);
         if (movement.InPuddle) jitter *= 2f;   // slippery
 
-        swayVelocity += (handPull + fall + fromMomentum + jitter) * dt;
+        swayVelocity += (handPull + fall + fromMomentum + jitter + terrainLean * bagFactor) * dt;
         swayVelocity /= 1f + damping * (steady ? 2f : 1f) * dt;
         sway += swayVelocity * dt;
 

@@ -4,7 +4,9 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-// menu: Tools > Last Delivery > Build Bellrum Street
+// menu: Tools > Last Delivery > Old > Build Single Street
+// (Round 4: the game now uses the whole town, built by TownSetup: Tools > Last Delivery > Build Bellrum Town.
+//  This older builder is kept for reference; it overwrites the same scene.)
 // Builds Assets/Scenes/TestStreet.unity: a long street with houses on BOTH sides (so you
 // have to cross the road), crosswalks, Corner Slice, mailboxes for the south-side houses,
 // Willow Pond, the player (from Assets/Prefabs/Player.prefab), the StreetLayout and the ShiftManager.
@@ -51,7 +53,7 @@ public static class TestStreetSetup
         new HouseInfo("home_12_mill",    "12 Mill Rd",   "???",         90f, true),
     };
 
-    [MenuItem("Tools/Last Delivery/Build Bellrum Street")]
+    [MenuItem("Tools/Last Delivery/Old/Build Single Street")]
     public static void Build()
     {
         if (File.Exists(ScenePath) &&
@@ -250,14 +252,14 @@ public static class TestStreetSetup
         go.transform.SetParent(parent.transform);
     }
 
-    static Sprite Art(string name)
+    internal static Sprite Art(string name)
     {
         Sprite s = AssetDatabase.LoadAssetAtPath<Sprite>(ArtFolder + "/" + name + ".png");
         if (s == null) Debug.LogWarning("Missing sprite " + ArtFolder + "/" + name + ".png");
         return s;
     }
 
-    static GameObject GetOrMakePlayerPrefab()
+    internal static GameObject GetOrMakePlayerPrefab()
     {
         GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
         if (existing != null) return existing;   // never overwrite Yasin's changes to the prefab
@@ -282,7 +284,7 @@ public static class TestStreetSetup
     }
 
     // pixel art import settings from the art bible: 16 PPU, point filter, no compression
-    static void ConfigurePixelArt()
+    internal static void ConfigurePixelArt()
     {
         if (!Directory.Exists(ArtFolder)) { Debug.LogError("Missing " + ArtFolder); return; }
         foreach (string file in Directory.GetFiles(ArtFolder, "*.png"))
@@ -306,7 +308,7 @@ public static class TestStreetSetup
         AssetDatabase.Refresh();
     }
 
-    static void AddToBuildSettings()
+    internal static void AddToBuildSettings()
     {
         var list = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
         if (list.Exists(s => s.path == ScenePath)) return;

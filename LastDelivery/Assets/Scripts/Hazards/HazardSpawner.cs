@@ -11,6 +11,9 @@ using UnityEngine;
 //   ...      up to 6    ~2.5 s      ~7       11        strong gusts
 //
 // PlayerMovement creates this on the delivery street, so TestStreet.unity doesn't need editing.
+// Shubh, round 4 (the whole town): cars drive the east-west streets (Main St / Mill Rd and Elm St,
+// from TownMap), mostly on the one nearest to her; puddles go anywhere on the streets (3x as many,
+// the town is much bigger).
 // Everything freezes while the player can't move (intro card, notes).
 public class HazardSpawner : MonoBehaviour
 {
@@ -98,6 +101,7 @@ public class HazardSpawner : MonoBehaviour
 
     void SpawnCar()
     {
+        if (TownMap.Data != null) { SpawnTownCar(); return; }
         bool westbound = Random.value < 0.5f;
         float y = westbound ? northLaneY : southLaneY;
         float x = westbound ? streetRight + 4f : streetLeft - 4f;
@@ -110,8 +114,33 @@ public class HazardSpawner : MonoBehaviour
         cars.Add(car);
     }
 
+    // round 4: pick a street with traffic (usually the closest one to her) and drive its whole length
+    void SpawnTownCar()
+    {
+        TownCarRoad[] roads = TownMap.Data.carRoads;
+        if (roads == null || roads.Length == 0) return;
+        Vector2 me = player != null ? player.FeetPosition : Vector2.zero;
+        TownCarRoad road = roads[Random.Range(0, roads.Length)];
+        if (Random.value < 0.75f)
+            foreach (TownCarRoad r in roads)
+                if (Mathf.Abs(r.y - me.y) < Mathf.Abs(road.y - me.y)) road = r;
+        if (Mathf.Abs(road.y - me.y) > 16f) return;   // too far away to matter: try again later
+
+        bool westbound = Random.value < 0.5f;
+        float y = road.y + (westbound ? 0.8f : -0.8f);
+        float x = westbound ? road.xMax + 2f : road.xMin - 2f;
+        float speed = 3.4f + 0.7f * Level + Random.Range(-0.4f, 0.4f);
+
+        Car car = new GameObject("Car").AddComponent<Car>();
+        car.transform.SetParent(transform, false);
+        car.transform.position = new Vector3(x, y, 0f);
+        car.Init(this, westbound ? -1f : 1f, speed, westbound ? road.xMin - 4f : road.xMax + 4f, road.y);
+        cars.Add(car);
+    }
+
     void SpawnPuddles(int count)
     {
+        if (TownMap.Data != null) { SpawnTownPuddles(count * 3); return; }
         // keep doors clear so delivering is never impossible
         List<float> doors = new List<float>();
         foreach (HouseVisual h in HouseVisual.All) doors.Add(h.DoorPosition.x);
@@ -138,6 +167,30 @@ public class HazardSpawner : MonoBehaviour
             Puddle puddle = new GameObject("Puddle").AddComponent<Puddle>();
             puddle.transform.SetParent(transform, false);
             puddle.transform.position = new Vector3(x, y, 0f);
+            Puddles.Add(puddle);
+            placed++;
+        }
+    }
+
+    void SpawnTownPuddles(int count)
+    {
+        List<Vector2> doors = new List<Vector2>();
+        foreach (HouseVisual h in HouseVisual.All) doors.Add(h.DoorPosition);
+        if (CornerSlice.Instance != null) doors.Add(CornerSlice.Instance.DoorPosition);
+
+        int placed = 0, tries = 0;
+        while (placed < count && tries < 600)
+        {
+            tries++;
+            Vector2 p = TownMap.RandomWalkable("rsp");
+            bool blocked = false;
+            foreach (Vector2 d in doors) if (Vector2.Distance(d, p) < 2f) { blocked = true; break; }
+            foreach (Puddle q in Puddles) if (Vector2.Distance(q.transform.position, p) < 3f) { blocked = true; break; }
+            if (blocked) continue;
+
+            Puddle puddle = new GameObject("Puddle").AddComponent<Puddle>();
+            puddle.transform.SetParent(transform, false);
+            puddle.transform.position = new Vector3(p.x, p.y, 0f);
             Puddles.Add(puddle);
             placed++;
         }

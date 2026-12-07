@@ -121,6 +121,7 @@ public class EnemySpawner : MonoBehaviour
     // somewhere on the street, away from her; Shades prefer the doors of faded houses
     Vector2 PickSpawnPoint(bool nearFadedHouses)
     {
+        if (TownMap.Data != null) return PickTownSpawnPoint(nearFadedHouses);
         Vector2 playerPos = PlayerMovement.Instance != null ? PlayerMovement.Instance.FeetPosition : Vector2.zero;
         GameState gs = GameState.Get();
 
@@ -138,6 +139,24 @@ public class EnemySpawner : MonoBehaviour
             if (Vector2.Distance(p, playerPos) >= MinSpawnDistanceFromPlayer) return p;
         }
         return StreetLayout.ClampToStreet(playerPos + new Vector2(MinSpawnDistanceFromPlayer + 2f, 0f));
+    }
+
+    // round 4 (whole town): faded doors anywhere, otherwise a street 9-30 units from her,
+    // so the enemies are where she's delivering instead of spread over the whole map
+    Vector2 PickTownSpawnPoint(bool nearFadedHouses)
+    {
+        Vector2 playerPos = PlayerMovement.Instance != null ? PlayerMovement.Instance.FeetPosition : TownMap.Data.spawn.V;
+        GameState gs = GameState.Get();
+        if (nearFadedHouses && Random.value < 0.6f)
+        {
+            List<Vector2> faded = new List<Vector2>();
+            foreach (HouseVisual h in HouseVisual.All)
+                if (gs.GetHouseScore(h.houseId) < 0 && Vector2.Distance(h.DoorPosition, playerPos) >= MinSpawnDistanceFromPlayer)
+                    faded.Add(h.DoorPosition);
+            if (faded.Count > 0) return TownMap.ClampToWalkable(faded[Random.Range(0, faded.Count)] + Random.insideUnitCircle * 2f);
+        }
+        if (TownMap.RandomWalkableNear(playerPos, MinSpawnDistanceFromPlayer, 30f, "rcsdph", out Vector2 p)) return p;
+        return TownMap.RandomWalkable("rs");
     }
 
     static HouseVisual FindHouse(string houseId)

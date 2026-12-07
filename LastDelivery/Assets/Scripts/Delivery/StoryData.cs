@@ -35,7 +35,7 @@ public class DayInfo
     public int startMinutes = 17 * 60;   // clock at the start of the shift (5:00 PM)
     public bool isTutorial;         // the short shift before Monday (see StoryData.Tutorial)
     public int[] tripSizes;         // tutorial only: how many orders she takes on each trip
-    public float blackoutX;         // tutorial only: walking past this x on the last order cuts to black
+    public float blackoutX;         // tutorial only, old single street: walking past this x cuts to black (the town uses its bridgeApproach)
 }
 
 public static class StoryData
@@ -97,6 +97,8 @@ public static class StoryData
         { "dana_7_elm|0|True",       "You're soaked. Sal's really making you do the whole route in this?" },
         { "dana_7_elm|0|False",      "Rough night? You look like you've been out in this for hours." },
         { "june_14_elm|0|True",      "Is that you, sweetheart? Go straight home after this. The river's high tonight." },
+        { "theo_5_willow|0|True",    "You came all the way around the pond in this? Text me when you're home. The river's high tonight." },
+        { "theo_5_willow|0|False",   "It's fine, really. Just... text me when you're home, okay? The river's high tonight." },
         { "june_14_elm|0|False",     "Oh, honey, don't worry about the box. Just go home. The river's high tonight." },
     };
 
@@ -138,8 +140,8 @@ public static class StoryData
                 orders = new List<OrderInfo> {
                     new OrderInfo("nate_1_elm", "Small Cheese"),
                     new OrderInfo("dana_7_elm", "Large Pepperoni"),
-                    new OrderInfo("june_14_elm", "Large Veggie, no meat"),
-                    new OrderInfo("mill_bridge", "Large Pepperoni", "across Mill Bridge. Head east") },
+                    new OrderInfo("theo_5_willow", "Medium Hawaiian"),
+                    new OrderInfo("mill_bridge", "Large Pepperoni", "across Mill Bridge. East, down Main St") },
                 tripSizes = new[] { 1, 2, 1 },
                 blackoutX = 66f,
                 goodMemory = "",

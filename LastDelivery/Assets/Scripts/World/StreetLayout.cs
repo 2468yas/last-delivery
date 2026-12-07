@@ -4,6 +4,8 @@ using UnityEngine;
 // Yasin's HazardSpawner (where cars start and stop), the enemies (where they can walk),
 // CurbJolt (where the curbs and crosswalks are) and the camera.
 // TestStreetSetup puts one in the scene. If it's missing, the defaults below are used.
+// Round 4: the street became a whole town (TownMap). When the town is loaded, the helpers below
+// answer for the town instead, so enemies and pick-ups keep working without changes.
 public class StreetLayout : MonoBehaviour
 {
     public static StreetLayout Instance { get; private set; }
@@ -25,8 +27,8 @@ public class StreetLayout : MonoBehaviour
     void OnDisable() { if (Instance == this) Instance = null; }
 
     // static helpers that work even without a StreetLayout in the scene
-    public static float Left => Instance != null ? Instance.left : -8f;
-    public static float Right => Instance != null ? Instance.right : 62f;
+    public static float Left => TownMap.Data != null ? TownMap.Data.xMin : Instance != null ? Instance.left : -8f;
+    public static float Right => TownMap.Data != null ? TownMap.Data.xMax : Instance != null ? Instance.right : 62f;
     public static float CurbY => Instance != null ? Instance.curbY : 1.6f;
     public static float WalkLimitY => Instance != null ? Instance.walkLimitY : 2.4f;
 
@@ -41,6 +43,7 @@ public class StreetLayout : MonoBehaviour
     // keeps a point on the street (road + sidewalks)
     public static Vector2 ClampToStreet(Vector2 p)
     {
+        if (TownMap.Data != null) return TownMap.ClampToWalkable(p);
         return new Vector2(Mathf.Clamp(p.x, Left + 0.5f, Right - 0.5f), Mathf.Clamp(p.y, -WalkLimitY, WalkLimitY));
     }
 }

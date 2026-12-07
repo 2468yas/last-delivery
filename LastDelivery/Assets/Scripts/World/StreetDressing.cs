@@ -12,6 +12,9 @@ using UnityEngine.SceneManagement;
 //     drifts slowly through green, cyan, blue, purple and pink (StoryData's weather setting)
 //   - lamppost glow on the darker days
 // Art: Resources/Art/Street (made by tools/generate_art_v2.py)
+// Shubh, round 4: when the scene is the whole town (TownMap), the roads and sidewalks are already
+// baked into the town's ground, so this only lays the grass, and takes the props, lamp glows and
+// neon spots from the town layout (Resources/Town/town.json) instead of the old single street.
 public class StreetDressing : MonoBehaviour
 {
     const string Folder = "Art/Street/";
@@ -74,6 +77,13 @@ public class StreetDressing : MonoBehaviour
         rainDay = info.isTutorial ? 5 : day;
         cam = Camera.main;
 
+        if (TownMap.Data != null)
+        {
+            BuildTown(TownMap.Data);
+            BuildWeather();
+            return;
+        }
+
         float left = StreetLayout.Left - 8f, right = StreetLayout.Right + 8f;
         float cx = (left + right) / 2f, len = right - left;
         float curb = StreetLayout.CurbY;
@@ -109,6 +119,42 @@ public class StreetDressing : MonoBehaviour
             Place("manhole", new Vector2(x, (x % 2 < 1 ? 0.8f : -0.8f)), -4);
     }
 
+    // ---------- the whole town (round 4) ----------
+    void BuildTown(TownData town)
+    {
+        Rect b = town.Bounds;
+        grass = Tiled("tile_grass", b.center, b.size + new Vector2(30f, 30f), -10);
+
+        foreach (TownProp p in town.props)
+        {
+            SpriteRenderer sr = Place(p.name, Vector2.zero, 2);
+            if (sr == null) continue;
+            float half = sr.sprite.bounds.extents.y;
+            sr.transform.position = new Vector3(p.x, p.north ? p.y + half : p.y - half, 0f);
+            sr.gameObject.AddComponent<YSort>();
+        }
+        foreach (TownPoint m in town.manholes) Place("manhole", m.V, -4);
+
+        // neon: Monday none, then more spots each day (on the shops downtown first, then the lampposts)
+        string[] kinds = { "neon_open", "neon_wave", "neon_heart", "neon_slice" };
+        int count = day <= 1 ? 0 : day == 2 ? 3 : day == 3 ? 6 : day == 4 ? 10 : town.neon.Length;
+        for (int i = 0; i < count && i < town.neon.Length; i++)
+        {
+            string kind = kinds[i % kinds.Length];
+            SpriteRenderer glow = Place(kind + "_glow", town.neon[i].V, 4);
+            SpriteRenderer sign = Place(kind, town.neon[i].V, 5);
+            if (glow != null) neonGlows.Add(glow);
+            if (sign != null) neonSigns.Add(sign);
+        }
+
+        if (day >= 3)
+            foreach (TownLamp l in town.lamps)
+            {
+                SpriteRenderer g = Place("lamp_glow", new Vector2(l.x, l.y + 1.35f), 4);
+                if (g != null) lampGlows.Add(g);
+            }
+    }
+
     // ---------- neon (grows as the town decays) ----------
     void BuildNeon()
     {
@@ -139,10 +185,12 @@ public class StreetDressing : MonoBehaviour
     // ---------- weather ----------
     void BuildWeather()
     {
+        Rect area = TownMap.Data != null ? TownMap.Data.Bounds : Rect.MinMaxRect(-10f, -6f, 100f, 6f);
+        int cloudCount = (4 + day) * (TownMap.Data != null ? 3 : 1);
         if (day >= 2)   // cloud shadows drifting over the street
-            for (int i = 0; i < 4 + day; i++)
+            for (int i = 0; i < cloudCount; i++)
             {
-                SpriteRenderer c = Place("cloud_shadow", new Vector2(Random.Range(-10f, 100f), Random.Range(-6f, 6f)), 30);
+                SpriteRenderer c = Place("cloud_shadow", new Vector2(Random.Range(area.xMin, area.xMax), Random.Range(area.yMin, area.yMax)), 30);
                 if (c == null) break;
                 c.color = new Color(0f, 0f, 0f, 0.06f + 0.025f * day);
                 c.transform.localScale = Vector3.one * Random.Range(3f, 5f);
@@ -208,7 +256,12 @@ public class StreetDressing : MonoBehaviour
         foreach (Transform c in clouds)
         {
             c.position += Vector3.right * (0.4f + 0.1f * day) * Time.deltaTime;
-            if (c.position.x > StreetLayout.Right + 12f) c.position = new Vector3(StreetLayout.Left - 12f, Random.Range(-6f, 6f), 0f);
+            if (TownMap.Data != null)
+            {
+                Rect a = TownMap.Data.Bounds;
+                if (c.position.x > a.xMax + 6f) c.position = new Vector3(a.xMin - 6f, Random.Range(a.yMin, a.yMax), 0f);
+            }
+            else if (c.position.x > StreetLayout.Right + 12f) c.position = new Vector3(StreetLayout.Left - 12f, Random.Range(-6f, 6f), 0f);
         }
 
         // rain falls in the camera view; a few drops make a splash where they land
@@ -222,7 +275,8 @@ public class StreetDressing : MonoBehaviour
             if (neonRain) dropRenderers[k].color = NeonColor((d.position.x - cp.x) / (halfW * 2f) + k * 0.0007f, dropAlpha[k]);
             if (d.position.y < cp.y - halfH - 1f || d.position.x < cp.x - halfW - 2f)
             {
-                if (Random.value < 0.15f) Splash(new Vector2(d.position.x, Random.Range(-2.4f, 2.4f)));
+                if (Random.value < 0.15f)
+                    Splash(new Vector2(d.position.x, TownMap.Data != null ? Random.Range(cp.y - halfH, cp.y + halfH) : Random.Range(-2.4f, 2.4f)));
                 Respawn(d, false);
             }
         }
