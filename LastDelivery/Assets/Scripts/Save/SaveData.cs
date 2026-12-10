@@ -20,6 +20,9 @@ public class SaveData
 
     // 5. memory fragments she collected (ids like "june_sunday_dinners")
     public List<string> memoryFragments = new List<string>();
+
+    // 6. final demo (Shubh): how many times the middle ending has sent her around the week again
+    public int loop = 0;
 }
 
 // one house and its memory score

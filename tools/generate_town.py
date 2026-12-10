@@ -276,6 +276,8 @@ for (x, y) in TREES:
     i, j = int((y - YMIN) / CELL), int((x - XMIN) / CELL)
     if not (0 <= i < GH and 0 <= j < GW): continue
     if walk[i, j] not in ".p": continue                         # never on a street
+    if any(x0 - 0.75 < x < x1 + 0.75 and y0 - 2.0 < y < y1 for (x0, x1, y0, y1)
+           in [house_rect(h) for h in HOUSES] + [building_rect(b) for b in BUILDINGS]): continue   # never covering a house
     trees_ok.append((x, y))
     walk[in_rect(PX, PY, (x - TREE_FOOT[0], x + TREE_FOOT[0], y - 0.1, y + TREE_FOOT[1] * 2))] = "."
 TREES = trees_ok
@@ -579,6 +581,12 @@ for x in range(-32, 42, 9):
         if lawn_ok(x, y + (0.5 if north else -0.5)): LAMPS.append((x, round(y, 2), north))
 for (x, y) in [(HILL_X + 2.6, 0.5), (HILL_X - 2.6, -14), (EAST_X + 2.6, 0), (17.5, -14.5), (25, -30), (25.5, -44)]:
     if lawn_ok(x, y + 0.5): LAMPS.append((x, y, True))
+# no lampposts standing on a shop front or a house: skip any that land inside (or right against) a footprint
+def _blocked(x, y):
+    rects = [building_rect(b) for b in BUILDINGS] + [house_rect(h) for h in HOUSES]
+    rects.append((SHOP["x"] - SHOP["w"] / 2, SHOP["x"] + SHOP["w"] / 2, SHOP["base"], SHOP["base"] + SHOP["h"]))
+    return any(x0 - 0.6 <= x <= x1 + 0.6 and y0 - 0.7 <= y <= y1 + 0.7 for (x0, x1, y0, y1) in rects)
+LAMPS = [l for l in LAMPS if not _blocked(l[0], l[1])]
 
 PROP_LIST = [("hydrant", 11.5, MAIN_Y, True), ("bench", 9.2, ELM_Y, True), ("busstop", -1.0, MAIN_Y, True),
              ("trashcan", 1.4, ELM_Y, True), ("bench", -20, MAIN_Y, False), ("flowers", -18, ELM_Y, True),
@@ -596,7 +604,7 @@ for b in BUILDINGS:
     if b["side"] == "north":
         w, hgt = BUILDING_SIZES[b["sprite"]]
         NEON.append((b["x"] + w / 2 - 0.6, NORTH_FRONT(b["street"]) + hgt - 0.9))
-NEON += [(SHOP["x"] - 1.6, SHOP["base"] + 1.8), (SHOP["x"] + 1.7, SHOP["base"] + 1.8)]
+NEON += [(SHOP["x"] - 1.42, SHOP["base"] + 1.8), (SHOP["x"] + 1.7, SHOP["base"] + 1.8)]
 NEON += [(x + 0.55, y + 1.35) for (x, y, n) in LAMPS if n][:8]
 
 FOG = []

@@ -13,6 +13,7 @@ public static class PizzaStack
     public static int Count { get; private set; }            // boxes in her arms right now
     public static bool HasPizza => Count > 0;
     public static bool Crushed { get; private set; }
+    public static bool Unbreakable;           // final demo: Friday's last order, her resolve holds the stack together
 
     public static event Action PickedUp;      // first box: reset the sway, show the stack
     public static event Action Added;         // another box on top: taller stack, small jolt
@@ -40,7 +41,7 @@ public static class PizzaStack
     // Yasin: call this when the sway goes past the limit.
     public static void Crush()
     {
-        if (!HasPizza || Crushed) return;
+        if (!HasPizza || Crushed || Unbreakable) return;
         Crushed = true;
         AudioManager.Play("crash");
         WasCrushed?.Invoke();
@@ -58,6 +59,7 @@ public static class PizzaStack
     public static void Clear()
     {
         Count = 0;
+        Unbreakable = false;
         Crushed = false;
     }
 }

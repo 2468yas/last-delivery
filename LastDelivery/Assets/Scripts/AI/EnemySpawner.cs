@@ -70,6 +70,15 @@ public class EnemySpawner : MonoBehaviour
         return Create(EnemyStats.Load(kind), StreetLayout.ClampToStreet(position));
     }
 
+    // final demo: a Doorkeeper at the bottom of Bell Hill, guarding the way up instead of a door
+    // (also the one at the start of Mill Bridge on Friday's last order, with its own key)
+    public Doorkeeper SpawnHillKeeper(Vector2 position, string guardKey = HillGate.GuardKey)
+    {
+        Doorkeeper keeper = (Doorkeeper)Create(EnemyStats.Load(EnemyKind.Doorkeeper), position);
+        keeper.Guard(guardKey);
+        return keeper;
+    }
+
     Enemy SpawnRoaming(EnemyStats stats)
     {
         Vector2 pos = PickSpawnPoint(stats.kind == EnemyKind.Shade);
@@ -86,6 +95,7 @@ public class EnemySpawner : MonoBehaviour
         List<HouseVisual> candidates = new List<HouseVisual>();
         for (int i = 1; i < day.orders.Count; i++)
         {
+            if (day.hillGuard && day.orders[i].houseId == HillGate.HouseOnTheHill) continue;   // the hill has its own guard tonight
             HouseVisual h = FindHouse(day.orders[i].houseId);
             if (h != null && !candidates.Contains(h)) candidates.Add(h);
         }
@@ -115,6 +125,7 @@ public class EnemySpawner : MonoBehaviour
             default: enemy = go.AddComponent<Shade>(); break;
         }
         enemy.Init(stats, position);
+        if (MemoryFight.Active && stats.kind != EnemyKind.Doorkeeper) enemy.memoryThief = true;   // Friday's bridge: every new one is a memory ghost
         return enemy;
     }
 

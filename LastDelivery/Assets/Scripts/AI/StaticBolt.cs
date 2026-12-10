@@ -12,10 +12,11 @@ public class StaticBolt : MonoBehaviour
 
     Vector2 velocity;
     float swayDamage;
+    bool thief;           // final demo: fired by a memory ghost on Friday's bridge
     float age;
     SpriteRenderer sr;
 
-    public static void Spawn(Vector2 from, Vector2 target, float speed, float swayDamage)
+    public static void Spawn(Vector2 from, Vector2 target, float speed, float swayDamage, bool thief = false)
     {
         StaticBolt bolt = new GameObject("Static Bolt").AddComponent<StaticBolt>();
         bolt.transform.position = from;
@@ -23,6 +24,7 @@ public class StaticBolt : MonoBehaviour
         if (dir == Vector2.zero) dir = Vector2.right;
         bolt.velocity = dir * speed;
         bolt.swayDamage = swayDamage;
+        bolt.thief = thief;
         bolt.sr = bolt.gameObject.AddComponent<SpriteRenderer>();
         bolt.sr.sprite = EnemyArt.Get("static_bolt", new Color(0.6f, 1f, 1f), 8, 8);
         bolt.sr.sortingOrder = 7;
@@ -45,6 +47,12 @@ public class StaticBolt : MonoBehaviour
         Vector2 stackPoint = p.FeetPosition + new Vector2(0f, 0.6f);
         if (Vector2.Distance(transform.position, stackPoint) < HitRadius)
         {
+            if (thief && MemoryFight.Active)
+            {
+                MemoryFight.Steal(transform.position);
+                Destroy(gameObject);
+                return;
+            }
             StackBalance stack = p.GetComponent<StackBalance>();
             if (stack != null && PizzaStack.HasPizza && !PizzaStack.Crushed)
                 stack.Push(Mathf.Sign(velocity.x == 0f ? 1f : velocity.x) * swayDamage);

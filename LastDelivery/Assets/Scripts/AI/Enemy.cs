@@ -12,6 +12,10 @@ public abstract class Enemy : MonoBehaviour
     public static readonly List<Enemy> All = new List<Enemy>();
     public static bool ShowStateLabels;          // toggled with F1 in ShiftManager
 
+    // final demo (Shubh): on Friday's last order, a hit takes one of her memories instead of shoving the stack
+    public bool memoryThief;
+    static readonly Color ThiefGlow = new Color(0.78f, 0.9f, 1f, 0.8f);
+
     public EnemyStats Stats { get; private set; }
     public int Health { get; private set; }
     public bool IsDead => Health <= 0;
@@ -75,6 +79,7 @@ public abstract class Enemy : MonoBehaviour
         // red flash when hit, otherwise whatever color the current state wants
         if (hurtFlash > 0f) hurtFlash -= Time.deltaTime;
         Color c = CurrentColor();
+        if (memoryThief) c = Color.Lerp(c, ThiefGlow, 0.55f + 0.2f * Mathf.Sin(Time.time * 5f));   // pale, flickering: a memory ghost
         body.color = hurtFlash > 0f ? Color.Lerp(c, new Color(1f, 0.35f, 0.35f), 0.7f) : c;
         if (shake > 0f) shake -= Time.deltaTime;
         body.transform.localPosition = Vector3.zero;
@@ -135,6 +140,11 @@ public abstract class Enemy : MonoBehaviour
     {
         PlayerMovement p = Player;
         if (p == null) return;
+        if (memoryThief && MemoryFight.Active)
+        {
+            if (MemoryFight.Steal(transform.position)) OnStoleMemory();
+            return;
+        }
         float dir = Mathf.Sign(p.FeetPosition.x - transform.position.x);
         if (dir == 0f) dir = 1f;
 
@@ -179,6 +189,9 @@ public abstract class Enemy : MonoBehaviour
     // reaction to being hit (e.g. Shade lets go)
     protected virtual void OnHurt(Vector2 from) { }
 
+    // a memory ghost got her (Shade lets go so it can't take them all at once)
+    protected virtual void OnStoleMemory() { }
+
     // what happens when it dies, besides the drop (e.g. Doorkeeper frees the door)
     protected virtual void OnDefeated() { }
 
@@ -212,6 +225,16 @@ public abstract class Enemy : MonoBehaviour
 
     void DropLoot()
     {
+        if (memoryThief)
+        {
+            // Friday's bridge: sometimes a beaten ghost lets go of a memory it took
+            if (Random.value < MemoryFight.DropChance)
+            {
+                Pickup.Spawn(EnemyDrop.SmallMemory, 1, transform.position);
+                Toast.Show("It let go of a memory. Grab it to get it back!");
+            }
+            return;
+        }
         if (Stats.drop == EnemyDrop.None) return;
         Pickup.Spawn(Stats.drop, Stats.dropAmount, transform.position);
         Toast.Show(Stats.drop == EnemyDrop.MemoryShard

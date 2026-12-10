@@ -71,6 +71,7 @@ public static class SaveManager
         if (d.memoryFragments == null) d.memoryFragments = new System.Collections.Generic.List<string>();
         d.currentDay = Mathf.Clamp(d.currentDay, 1, 5);
         d.tips = Mathf.Max(0, d.tips);
+        d.loop = Mathf.Max(0, d.loop);
         foreach (HouseMemory h in d.houseMemories) h.score = Mathf.Clamp(h.score, -3, 3);
         return d;
     }

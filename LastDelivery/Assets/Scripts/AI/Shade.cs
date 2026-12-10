@@ -79,6 +79,11 @@ public class Shade : Enemy
         return drift;
     }
 
+    protected override void OnStoleMemory()
+    {
+        letGo = true;   // it got what it came for
+    }
+
     protected override void OnHurt(Vector2 from)
     {
         letGo = true;   // the bell shakes it off

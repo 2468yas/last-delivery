@@ -48,6 +48,9 @@ public class StackBalance : MonoBehaviour
     [HideInInspector] public float terrainWobble = 1f;
     [HideInInspector] public float terrainFall = 1f;
     [HideInInspector] public float terrainLean = 0f;
+    // Final demo: the night's difficulty (StoryData stackScale: Monday 0.75 ... Friday 1.2), and a FRAGILE order on the stack
+    [HideInInspector] public float nightScale = 1f;
+    [HideInInspector] public float cargoWobble = 1f;
     public const float DangerZone = 0.6f;
 
     PlayerMovement movement;
@@ -94,7 +97,8 @@ public class StackBalance : MonoBehaviour
     {
         SaveData d = GameState.Get().data;
         int level = StoryData.Current.hazardLevel;
-        dayFactor = 1f + perDayWobble * (level - 1);                   // Monday 1x ... storm 2.2x wobble
+        dayFactor = 1f + perDayWobble * (level - 1);
+        nightScale = StoryData.Current.stackScale;                   // Monday 1x ... storm 2.2x wobble
         bagFactor = d.ownedUpgrades.Contains("better_bag") ? 0.75f : 1f;
         holderFactor = d.ownedUpgrades.Contains("box_holder") ? 1.3f : 1f;
     }
@@ -123,7 +127,7 @@ public class StackBalance : MonoBehaviour
 
         float hands = handStrength * holderFactor * (steady ? steadyStrength : 1f);
         float handPull = -Mathf.Clamp(sway, -handLimit, handLimit) * hands;
-        float fall = gravity * tallFall * terrainFall * sway;
+        float fall = gravity * tallFall * terrainFall * nightScale * sway;
 
         // speeding up to the right leaves the stack behind (it leans left), like a real stack
         float fromMomentum = -accelEffect * tallWobble * bagFactor * Mathf.Lerp(1f, terrainWobble, 0.5f) * movement.Acceleration.x;
@@ -131,13 +135,19 @@ public class StackBalance : MonoBehaviour
         // a little wobble while walking (more on later days, none when standing still)
         float walk = movement.Velocity.magnitude / Mathf.Max(0.01f, movement.carryingSpeed);
         float noise = (Mathf.PerlinNoise(Time.time * 1.7f, noiseSeed) - 0.5f) * 2f;
-        float jitter = noise * walkJitter * tallWobble * walk * dayFactor * bagFactor * terrainWobble * (steady ? 0.3f : 1f);
+        float jitter = noise * walkJitter * tallWobble * walk * dayFactor * bagFactor * terrainWobble * nightScale * cargoWobble * (steady ? 0.3f : 1f);
         if (movement.InPuddle) jitter *= 2f;   // slippery
 
         swayVelocity += (handPull + fall + fromMomentum + jitter + terrainLean * bagFactor) * dt;
         swayVelocity /= 1f + damping * (steady ? 2f : 1f) * dt;
         sway += swayVelocity * dt;
 
+        // final demo (Shubh): on Friday's last order her resolve holds it; it leans, then she rights it
+        if (PizzaStack.Unbreakable && Mathf.Abs(sway) >= 0.85f)
+        {
+            sway = Mathf.Sign(sway) * 0.85f;
+            swayVelocity = -swayVelocity * 0.4f;
+        }
         if (Mathf.Abs(sway) >= 1f)
         {
             sway = Mathf.Sign(sway);

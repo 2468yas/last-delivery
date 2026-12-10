@@ -24,9 +24,10 @@ public class Pickup : MonoBehaviour
         p.transform.position = StreetLayout.ClampToStreet(position);
         p.basePosition = p.transform.position;
         p.sr = p.gameObject.AddComponent<SpriteRenderer>();
-        p.sr.sprite = kind == EnemyDrop.MemoryShard
-            ? EnemyArt.Get("memory_shard", new Color(0.7f, 0.9f, 1f), 8, 10)
-            : EnemyArt.Get("tip_coin", new Color(1f, 0.85f, 0.3f), 8, 8);
+        p.sr.sprite = kind == EnemyDrop.Tips
+            ? EnemyArt.Get("tip_coin", new Color(1f, 0.85f, 0.3f), 8, 8)
+            : EnemyArt.Get("memory_shard", new Color(0.7f, 0.9f, 1f), 8, 10);
+        if (kind == EnemyDrop.SmallMemory) { p.sr.color = new Color(1f, 0.85f, 0.55f); p.transform.localScale = Vector3.one * 1.3f; }   // warm: one of hers
         p.sr.sortingOrder = 3;
     }
 
@@ -49,6 +50,12 @@ public class Pickup : MonoBehaviour
     void Collect()
     {
         GameState gs = GameState.Get();
+        if (kind == EnemyDrop.SmallMemory)
+        {
+            MemoryFight.Refill(transform.position);
+            Destroy(gameObject);
+            return;
+        }
         if (kind == EnemyDrop.Tips)
         {
             gs.AddTips(amount);

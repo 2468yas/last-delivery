@@ -95,8 +95,8 @@ public class NotebookMenu : MonoBehaviour
         // ---- right page: settings ----
         m.settingsPage = Page(b, "settings");
         UIHelper.MakeText(m.settingsPage.transform, "Settings", new Vector2(250, 262), 30, InkRed, UIHelper.Bold);
-        m.musicRow = Row(m.settingsPage.transform, "", 150, () => m.Step(0, +1));
-        m.sfxRow = Row(m.settingsPage.transform, "", 70, () => m.Step(1, +1));
+        m.musicRow = Row(m.settingsPage.transform, "", 150, () => m.Step(0, m.ClickSide(m.musicRow)));
+        m.sfxRow = Row(m.settingsPage.transform, "", 70, () => m.Step(1, m.ClickSide(m.sfxRow)));
         m.fullRow = Row(m.settingsPage.transform, "", -10, () => { GameSettings.Fullscreen = !GameSettings.Fullscreen; m.fullscreenWanted = !m.fullscreenWanted; m.RefreshSettings(); });
         m.backRow = Row(m.settingsPage.transform, "Back", -90, m.SettingsBack);
         UIHelper.MakeText(m.settingsPage.transform, "left / right to change", new Vector2(250, -170), 18, new Color(0.4f, 0.4f, 0.5f));
@@ -220,6 +220,18 @@ public class NotebookMenu : MonoBehaviour
 
     // ---------------- settings ----------------
 
+    // round 3 playtest: clicking a volume always went up. Now clicking the left half (the "<") turns it down,
+    // the right half (">") turns it up. Keyboard / controller SUBMIT still turns it up.
+    int ClickSide(Button row)
+    {
+        Mouse mouse = Mouse.current;
+        if (mouse == null || !mouse.leftButton.wasReleasedThisFrame && !mouse.leftButton.isPressed) return +1;
+        RectTransform r = (RectTransform)row.transform;
+        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(r, mouse.position.ReadValue(), null, out Vector2 local))
+            return local.x < 0f ? -1 : +1;
+        return +1;
+    }
+
     void Step(int which, int dir)
     {
         if (which == 0) GameSettings.Music = Wrap(GameSettings.Music + 0.1f * dir);
@@ -233,16 +245,13 @@ public class NotebookMenu : MonoBehaviour
 
     static float Wrap(float v)
     {
-        v = Mathf.Round(v * 10f) / 10f;
-        if (v > 1.001f) return 0f;
-        if (v < -0.001f) return 1f;
-        return v;
+        return Mathf.Clamp01(Mathf.Round(v * 10f) / 10f);   // stops at 0% and 100% (it used to wrap around, testers found it confusing)
     }
 
     void RefreshSettings()
     {
-        musicRow.GetComponent<Text>().text = "Music   < " + Mathf.RoundToInt(GameSettings.Music * 100) + "% >";
-        sfxRow.GetComponent<Text>().text = "Sounds  < " + Mathf.RoundToInt(GameSettings.Sfx * 100) + "% >";
+        musicRow.GetComponent<Text>().text = "<   Music  " + Mathf.RoundToInt(GameSettings.Music * 100) + "%   >";
+        sfxRow.GetComponent<Text>().text = "<   Sounds  " + Mathf.RoundToInt(GameSettings.Sfx * 100) + "%   >";
         fullRow.GetComponent<Text>().text = "Fullscreen: " + (fullscreenWanted ? "On" : "Off");
     }
 

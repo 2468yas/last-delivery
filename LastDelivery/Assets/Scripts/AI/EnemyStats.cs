@@ -2,7 +2,7 @@ using UnityEngine;
 
 public enum EnemyKind { Shade, StaticWisp, Doorkeeper }
 
-public enum EnemyDrop { None, MemoryShard, Tips }
+public enum EnemyDrop { None, MemoryShard, Tips, SmallMemory }   // SmallMemory: Friday's bridge fight only (Shubh)
 
 // All the numbers for one enemy type, kept out of the behavior code.
 // One asset per type lives in Assets/Resources/Enemies (made by

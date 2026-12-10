@@ -61,7 +61,7 @@ public class StaticWisp : Enemy
             enter: () =>
             {
                 fired = true;
-                StaticBolt.Spawn(transform.position, aimPoint, Stats.projectileSpeed, Stats.swayDamage);
+                StaticBolt.Spawn(transform.position, aimPoint, Stats.projectileSpeed, Stats.swayDamage, memoryThief);
                 AudioManager.Play("zap");
             });
 
